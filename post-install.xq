@@ -53,7 +53,7 @@ declare function local:set-from-env(
  : - FUSEKI_SERVER: base URI of the fuseki server
  : (default: http://localhost:3030/dracor/)
  : - METRICS_SERVER: DraCor metrics service URI
- : (default: http://localhost:8030/metrics/)
+ : (default: http://localhost:8030/metrics)
  : - DRACOR_SYNC_DELAY: delay in seconds before derived data is synced after a
  : change (optional, defaults to 10)
  :
@@ -70,7 +70,7 @@ declare function local:update-config-file() as item()* {
         <api-base>https://dracor.org/api/v1</api-base>
         <services>
           <fuseki>http://localhost:3030/dracor/</fuseki>
-          <metrics>http://localhost:8030/metrics/</metrics>
+          <metrics>http://localhost:8030/metrics</metrics>
         </services>
       </config>
     )
