@@ -2259,6 +2259,12 @@ components:
           x-dracor-feature: service_version
         status:
           type: string
+          enum: [stable, beta, alpha, dev]
+          description: >-
+            Development stage derived from the version: `stable` for
+            releases without suffix, `beta` for `-beta[.n]` and `-rc[.n]`
+            pre-releases, `alpha` for `-alpha[.n]` pre-releases and `dev`
+            for development builds.
           x-dracor-feature: service_development_stage
         existdb:
           type: string
