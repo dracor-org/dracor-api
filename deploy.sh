@@ -13,6 +13,11 @@
 # An installed dracor-api package is removed before installing the new one, so
 # the same or an older version can be installed as well. There is no rollback:
 # if the installation fails, the API is down until a package is installed.
+#
+# Requests time out so that a blocked eXist-db doesn't keep the deployment
+# waiting forever: the upload after UPLOAD_TIMEOUT (default: 60) seconds, the
+# installation after INSTALL_TIMEOUT (default: 240) seconds. An installation
+# that times out may still go on in eXist-db.
 
 set -e
 
@@ -20,6 +25,8 @@ xar=$1
 url=${2:-http://localhost:8080/exist}
 user=${EXIST_USER:-admin}
 pkg=http://dracor.org/ns/exist/v1
+upload_timeout=${UPLOAD_TIMEOUT:-60}
+install_timeout=${INSTALL_TIMEOUT:-240}
 col=/db/system/deploy
 
 if [ ! -f "$xar" ]; then
@@ -53,18 +60,20 @@ fi
 curlrc=$(mktemp)
 chmod 600 "$curlrc"
 password=$(printf '%s' "$EXIST_PASSWORD" | sed -e 's/[\\"]/\\&/g')
-printf 'user = "%s:%s"\n' "$user" "$password" > "$curlrc"
+printf 'user = "%s:%s"\nconnect-timeout = 30\n' "$user" "$password" \
+  > "$curlrc"
 
 cleanup() {
   if [ -n "$uploaded" ]; then
-    curl -sS -K "$curlrc" -o /dev/null -X DELETE "$url/rest$col/$file" || true
+    curl -sS -K "$curlrc" -o /dev/null --max-time 60 -X DELETE \
+      "$url/rest$col/$file" || true
   fi
   rm -f "$curlrc"
 }
 trap cleanup EXIT
 
 echo "Uploading $file to $url"
-curl -fsS -K "$curlrc" -o /dev/null -X PUT \
+curl -fsS -K "$curlrc" -o /dev/null --max-time "$upload_timeout" -X PUT \
   -H 'Content-Type: application/expath+xar' \
   --data-binary "@$xar" \
   "$url/rest$col/$file"
@@ -109,7 +118,7 @@ return
 ]]></text>
 </query>
 EOF
-curl -sS --fail-with-body -K "$curlrc" \
+curl -sS --fail-with-body -K "$curlrc" --max-time "$install_timeout" \
   -H 'Content-Type: application/xml' \
   --data-binary @- \
   "$url/rest/db"
