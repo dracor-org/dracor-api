@@ -181,7 +181,7 @@ declare function metrics:collect-sitelinks() {
 };
 
 (:~
- : Send a request to the metrics service, retrying if it fails without a
+ : Send a request to the metrics service, retrying once if it fails without a
  : response
  :
  : The HTTP client reuses connections. When the server has closed a connection
@@ -191,22 +191,20 @@ declare function metrics:collect-sitelinks() {
  : @param $request HTTP request
  : @param $href URL
  : @param $payload Request body
- : @param $attempts Number of attempts
  :)
 declare %private function metrics:send-request(
   $request as element(),
   $href as xs:string,
-  $payload as item(),
-  $attempts as xs:integer
+  $payload as item()
 ) as item()+ {
   try { hc:send-request($request, $href, $payload) } catch * {
-    if ($attempts > 1) then (
-      util:log-system-out(
-        "metrics service request failed, retrying: " || $err:description
-      ),
-      metrics:send-request($request, $href, $payload, $attempts - 1)
-    ) else
-      error($err:code, $err:description, $err:value)
+    util:log-system-out(
+      "metrics service request failed, retrying: " ||
+        $href ||
+        ": " ||
+        $err:description
+    ),
+    hc:send-request($request, $href, $payload)
   }
 };
 
@@ -258,8 +256,7 @@ declare function metrics:get-network-metrics($url as xs:string) {
     let $response := metrics:send-request(
       $request,
       ($config:metrics-server || "?" || $url),
-      $payload,
-      2
+      $payload
     )
     let $status := string($response[1]/@status)
     let $metrics := if ($status = "200") then

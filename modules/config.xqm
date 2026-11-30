@@ -110,8 +110,9 @@ declare variable $config:fuseki-server := doc(
   $config:file
 )//services/fuseki/normalize-space();
 
+(: without a trailing slash, which makes the service redirect every request :)
 declare variable $config:metrics-server := xs:anyURI(
-  doc($config:file)//services/metrics/normalize-space()
+  replace(doc($config:file)//services/metrics/normalize-space(), "/+$", "")
 );
 
 (:~
