@@ -63,7 +63,7 @@ image itself doesn't set any of them.
 | `DRACOR_API_BASE`       | `https://dracor.org/api/v1`      |
 | `DRACOR_ID_BASE`        | `https://dracor.org/id`          |
 | `FUSEKI_SERVER`         | `http://localhost:3030/dracor/`  |
-| `METRICS_SERVER`        | `http://localhost:8030/metrics/` |
+| `METRICS_SERVER`        | `http://localhost:8030/metrics`  |
 | `FUSEKI_SECRET`         | empty                            |
 | `GITHUB_WEBHOOK_SECRET` | empty (webhook disabled)         |
 
