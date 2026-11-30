@@ -1,8 +1,8 @@
 name: Check citation metadata
 
 # CITATION.cff is read by GitHub ("Cite this repository"), .zenodo.json by
-# Zenodo when a release is archived. This validates CITATION.cff and checks
-# that both files agree on title, license, keywords and authors.
+# Zenodo when a release is archived. This validates both files and checks
+# that they agree on title, license, keywords and authors.
 
 on:
   push:
@@ -32,6 +32,6 @@ jobs:
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
       - name: Validate CITATION.cff
         run: uvx --python 3.12 cffconvert@2.0.0 --validate
-      - name: Compare CITATION.cff and .zenodo.json
+      - name: Validate .zenodo.json and compare it with CITATION.cff
         if: ${{ !cancelled() }}
         run: uv run test/citation.py
