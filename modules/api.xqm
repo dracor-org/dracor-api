@@ -5,7 +5,6 @@ module namespace api = "http://dracor.org/ns/exist/v1/api";
 declare namespace rest = "http://exquery.org/ns/restxq";
 declare namespace http = "http://expath.org/ns/http-client";
 declare namespace output = "http://www.w3.org/2010/xslt-xquery-serialization";
-declare namespace repo = "http://exist-db.org/xquery/repo";
 declare namespace expath = "http://expath.org/ns/pkg";
 declare namespace json = "http://www.w3.org/2013/XSL/json";
 declare namespace tei = "http://www.tei-c.org/ns/1.0";
@@ -100,7 +99,6 @@ declare
   %output:method("json")
 function api:info() {
   let $expath := config:expath-descriptor()
-  let $repo := config:repo-descriptor()
   let $lastModified := max(
     for $doc in collection($config:corpora-root)
     let $uri := document-uri($doc)
@@ -119,6 +117,19 @@ function api:info() {
     return substring-after($job/@name, "load-corpus-")
   let $metrics-service := metrics:service-info()
   let $pending-syncs := queue:pending()
+  let $version := $expath/@version/string()
+  (:
+   : development stage from the semantic version: only releases without a
+   : suffix are stable, development builds between tags count as dev
+   :)
+  let $status := if (matches($version, "^\d+\.\d+\.\d+$")) then
+    "stable"
+  else if (matches($version, "^\d+\.\d+\.\d+-(beta|rc)(\.\d+)?$")) then
+    "beta"
+  else if (matches($version, "^\d+\.\d+\.\d+-alpha(\.\d+)?$")) then
+    "alpha"
+  else
+    "dev"
   return (
     <rest:response>
       <http:response>
@@ -129,8 +140,8 @@ function api:info() {
       (
         map {
           "name": $expath/expath:title/string(),
-          "version": $expath/@version/string(),
-          "status": $repo/repo:status/string(),
+          "version": $version,
+          "status": $status,
           "existdb": system:get-version(),
           "base": $config:api-base,
           "openapi": $config:api-base || "/openapi.yaml"
