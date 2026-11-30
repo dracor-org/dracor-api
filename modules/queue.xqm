@@ -21,17 +21,27 @@ declare variable $queue:prefix := "sync-";
  :)
 declare variable $queue:delay := $config:sync-delay * 1000;
 
+(:
+ : Delay in ms before a failed sync job is retried for the first time. It is
+ : doubled for every further attempt.
+ :)
+declare variable $queue:retry-delay := 60000;
+
+(: number of times a failed sync job is retried :)
+declare variable $queue:retries := 6;
+
 declare %private function queue:schedule-job(
   $name as xs:string,
   $script as xs:string,
-  $params as element(parameters)
+  $params as element(parameters),
+  $delay as xs:integer
 ) as xs:boolean {
   scheduler:schedule-xquery-periodic-job(
     $config:app-root || "/jobs/" || $script,
     1,
     $name,
     $params,
-    $queue:delay,
+    $delay,
     0
   )
 };
@@ -50,22 +60,23 @@ declare %private function queue:schedule-job(
 declare %private function queue:schedule-first(
   $names as xs:string*,
   $script as xs:string,
-  $params as element(parameters)
+  $params as element(parameters),
+  $delay as xs:integer
 ) as xs:boolean {
   if (empty($names)) then
     false()
   (: scheduling fails when a job of the same name exists :)
-  else if (queue:schedule-job($names[1], $script, $params)) then
+  else if (queue:schedule-job($names[1], $script, $params, $delay)) then
     true()
   else
     let $job := scheduler:get-scheduled-jobs()//scheduler:job[@name = $names[1]]
     return if (empty($job)) then
       (: either it has completed in the meantime or we may not schedule :)
-      queue:schedule-job($names[1], $script, $params)
+      queue:schedule-job($names[1], $script, $params, $delay)
     else if ($job/scheduler:trigger/next[normalize-space()]) then
       true()
     else
-      queue:schedule-first(subsequence($names, 2), $script, $params)
+      queue:schedule-first(subsequence($names, 2), $script, $params, $delay)
 };
 
 (:~
@@ -78,16 +89,18 @@ declare %private function queue:schedule-first(
  : change, so that a play never has more than one waiting job.
  :
  : Scheduling requires the dba role. For other users this does nothing; the
- : reconcile job catches what has been missed.
+ : reconcile job after the next deploy catches what has been missed.
  :
  : @param $name Job name
  : @param $script Path of the job script relative to the app root
  : @param $params Job parameters
+ : @param $delay Delay in ms before the job runs
  :)
 declare function queue:schedule(
   $name as xs:string,
   $script as xs:string,
-  $params as element(parameters)
+  $params as element(parameters),
+  $delay as xs:integer
 ) as xs:boolean {
   let $jobs := scheduler:get-scheduled-jobs()//scheduler:job[@name = $name or
     starts-with(@name, $name || ":")]
@@ -99,8 +112,31 @@ declare function queue:schedule(
         . = $jobs/@name
       )],
       $script,
-      $params
+      $params,
+      $delay
     )
+};
+
+(:
+ : Delay in ms before the given attempt of a sync job, the regular delay for
+ : attempt 0
+ :)
+declare %private function queue:attempt-delay(
+  $attempt as xs:integer
+) as xs:integer {
+  if ($attempt = 0) then
+    $queue:delay
+  else
+    xs:integer($queue:retry-delay * math:pow(2, $attempt - 1))
+};
+
+(:~
+ : Whether a failed sync job may be retried
+ :
+ : @param $attempt Number of the failed attempt, 0 for a regular sync
+ :)
+declare function queue:retry-allowed($attempt as xs:integer) as xs:boolean {
+  $attempt < $queue:retries
 };
 
 (:~
@@ -113,13 +149,30 @@ declare function queue:sync-play(
   $corpusname as xs:string,
   $playname as xs:string
 ) as xs:boolean {
+  queue:sync-play($corpusname, $playname, 0)
+};
+
+(:~
+ : Schedule sync of a play, as the given retry of a failed one
+ :
+ : @param $corpusname
+ : @param $playname
+ : @param $attempt Number of the retry, 0 for a regular sync
+ :)
+declare function queue:sync-play(
+  $corpusname as xs:string,
+  $playname as xs:string,
+  $attempt as xs:integer
+) as xs:boolean {
   queue:schedule(
     $queue:prefix || "play-" || $corpusname || "/" || $playname,
     "sync-play.xq",
     <parameters>
       <param name="corpusname" value="{ $corpusname }" />
       <param name="playname" value="{ $playname }" />
-    </parameters>
+      <param name="attempt" value="{ $attempt }" />
+    </parameters>,
+    queue:attempt-delay($attempt)
   )
 };
 
@@ -129,10 +182,27 @@ declare function queue:sync-play(
  : @param $corpusname
  :)
 declare function queue:sync-corpus($corpusname as xs:string) as xs:boolean {
+  queue:sync-corpus($corpusname, 0)
+};
+
+(:~
+ : Schedule sync of a corpus, as the given retry of a failed one
+ :
+ : @param $corpusname
+ : @param $attempt Number of the retry, 0 for a regular sync
+ :)
+declare function queue:sync-corpus(
+  $corpusname as xs:string,
+  $attempt as xs:integer
+) as xs:boolean {
   queue:schedule(
     $queue:prefix || "corpus-" || $corpusname,
     "sync-corpus.xq",
-    <parameters><param name="corpusname" value="{ $corpusname }" /></parameters>
+    <parameters>
+      <param name="corpusname" value="{ $corpusname }" />
+      <param name="attempt" value="{ $attempt }" />
+    </parameters>,
+    queue:attempt-delay($attempt)
   )
 };
 

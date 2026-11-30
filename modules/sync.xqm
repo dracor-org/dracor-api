@@ -88,7 +88,7 @@ declare %private function sync:record($paths as map(*), $modified) {
  :
  : Metrics and sitelinks are fetched before anything is stored. If the network
  : metrics can't be calculated (e.g. the metrics service fails), the previous
- : metrics are kept and the play stays pending, to be retried by reconcile.
+ : metrics are kept and the play stays pending, so that the job retries it.
  :
  : Two syncs of a play can run at the same time when the play changes while it
  : is being synced. A sync that finds the TEI document changed before it writes
@@ -142,7 +142,7 @@ declare function sync:play(
         )
         let $rdf := drdf:play-to-rdf($tei)
         return if (not(drdf:fuseki-put($corpusname, $playname, $rdf))) then (
-          (: without sync.xml the play stays pending, reconcile retries it :)
+          (: without sync.xml the play stays pending, the job retries it :)
           util:log-system-out("Sync: Fuseki update failed for " || $url),
           false()
         ) else if (sync:changed($paths, $modified)) then
@@ -244,8 +244,8 @@ declare function sync:pending() as xs:boolean {
  : update failed, so a missing graph means the play wasn't synced.)
  :
  : The reconcile job is scheduled by post-install.xq to run shortly after each
- : deploy and then every hour. Since scheduled jobs are lost when eXist-db is
- : restarted, it should also be run from the scheduler in conf.xml.
+ : deploy. Since scheduled jobs are lost when eXist-db is restarted, it should
+ : also be run once after startup from the scheduler in conf.xml.
  :
  : @return map with the number of recorded plays, of scheduled plays and of
  : scheduled plays that only have a graph left

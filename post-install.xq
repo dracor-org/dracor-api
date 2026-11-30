@@ -153,10 +153,8 @@ return (
   sm:chmod($reconcile-job, "rwsr-xr-x"),
   exrest:register-module($restxq-module),
   (:
-   : Sync what may have been missed while the app was not installed, and
-   : then every hour what sync jobs have missed, e.g. changes by users that
-   : can't schedule jobs or syncs that failed. The job of a previous install
-   : is replaced.
+   : Sync what may have been missed while the app was not installed. A
+   : reconcile job left by a previous install is replaced.
    :)
   if (
     scheduler:get-scheduled-jobs()//scheduler:job[@name = $reconcile-name]
@@ -166,10 +164,10 @@ return (
   ),
   scheduler:schedule-xquery-periodic-job(
     $reconcile-job,
-    3600000,
+    1,
     $reconcile-name,
     <parameters />,
     60000,
-    -1
+    0
   )
 )
