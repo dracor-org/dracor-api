@@ -117,6 +117,7 @@ jobs:
     name: Deploy to ${{ needs.build.outputs.environment }}
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     environment:
       name: ${{ needs.build.outputs.environment }}
       url: https://${{ vars.DEPLOY_HOST }}/api/v1/info
@@ -144,11 +145,14 @@ jobs:
           chmod 600 ~/.ssh/deploy_key
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
           ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes \
-            -o ExitOnForwardFailure=yes -M -S ~/.ssh/tunnel -f -N \
+            -o ExitOnForwardFailure=yes -o ConnectTimeout=30 \
+            -o ServerAliveInterval=15 -o ServerAliveCountMax=4 \
+            -M -S ~/.ssh/tunnel -f -N \
             -L "8080:localhost:${EXIST_PORT:-8080}" "$DEPLOY_USER@$DEPLOY_HOST"
 
       - name: Install XAR
         id: install
+        timeout-minutes: 5
         env:
           EXIST_USER: ${{ secrets.EXIST_USER }}
           EXIST_PASSWORD: ${{ secrets.EXIST_PASSWORD }}
@@ -160,7 +164,7 @@ jobs:
           DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
         run: |
           if [ -S ~/.ssh/tunnel ]; then
-            ssh -S ~/.ssh/tunnel -O exit "$DEPLOY_HOST"
+            timeout 30 ssh -S ~/.ssh/tunnel -O exit "$DEPLOY_HOST"
           fi
           rm -f ~/.ssh/deploy_key
 
@@ -177,7 +181,7 @@ jobs:
           VERSION: ${{ needs.build.outputs.version }}
         run: |
           for _ in $(seq 1 12); do
-            deployed=$(curl -fsS "$API_BASE/info" | jq -r .version || true)
+            deployed=$(curl -fsS --max-time 10 "$API_BASE/info" | jq -r .version || true)
             echo "Deployed version: $deployed"
             if [ "$deployed" = "$VERSION" ]; then
               exit 0
