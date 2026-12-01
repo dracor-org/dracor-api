@@ -99,24 +99,7 @@ declare
   %output:method("json")
 function api:info() {
   let $expath := config:expath-descriptor()
-  let $lastModified := max(
-    for $doc in collection($config:corpora-root)
-    let $uri := document-uri($doc)
-    return xmldb:last-modified(
-      replace($uri, "/[^/]+$", ""),
-      tokenize($uri, "/")[last()]
-    )
-  )
-  let $active-loads :=
-    for $job in
-      scheduler:get-scheduled-jobs()//scheduler:job[starts-with(
-        @name,
-        "load-corpus-"
-      ) and
-        scheduler:trigger/state != "COMPLETE"]
-    return substring-after($job/@name, "load-corpus-")
   let $metrics-service := metrics:service-info()
-  let $pending-syncs := queue:pending()
   let $version := $expath/@version/string()
   (:
    : development stage from the semantic version: only releases without a
@@ -146,16 +129,61 @@ function api:info() {
           "base": $config:api-base,
           "openapi": $config:api-base || "/openapi.yaml"
         },
+        if (exists($metrics-service)) then
+          map:entry("metricsService", $metrics-service)
+        else (
+        )
+      )
+    )
+  )
+};
+
+(:~
+ : Database updates
+ :
+ : Shows when the corpora were last modified, which corpora are being loaded
+ : and how many sync jobs are pending. Experimental.
+ :
+ : @result JSON object
+ :)
+declare
+  %rest:GET
+  %rest:path("/v1/info/updates")
+  %rest:produces("application/json")
+  %output:media-type("application/json")
+  %output:method("json")
+function api:info-updates() {
+  let $lastModified := max(
+    for $doc in collection($config:corpora-root)
+    let $uri := document-uri($doc)
+    return xmldb:last-modified(
+      replace($uri, "/[^/]+$", ""),
+      tokenize($uri, "/")[last()]
+    )
+  )
+  let $active-loads :=
+    for $job in
+      scheduler:get-scheduled-jobs()//scheduler:job[starts-with(
+        @name,
+        "load-corpus-"
+      ) and
+        scheduler:trigger/state != "COMPLETE"]
+    return substring-after($job/@name, "load-corpus-")
+  let $pending-syncs := queue:pending()
+  return (
+    <rest:response>
+      <http:response>
+        <http:header name="Cache-Control" value="no-store" />
+      </http:response>
+    </rest:response>,
+    map:merge(
+      (
         if (exists($lastModified)) then
           map:entry("lastModified", string($lastModified))
         else (
         ),
         if (exists($active-loads)) then
           map:entry("activeLoads", array { $active-loads })
-        else (
-        ),
-        if (exists($metrics-service)) then
-          map:entry("metricsService", $metrics-service)
         else (
         ),
         if ($pending-syncs > 0) then
