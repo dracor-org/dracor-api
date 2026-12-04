@@ -147,7 +147,7 @@ GitHub push → POST /webhook/github
 | `FUSEKI_SECRET` | Fuseki admin password |
 | `METRICS_SERVER` | Metrics service URI |
 | `GITHUB_WEBHOOK_SECRET` | GitHub webhook shared secret |
-| `GITHUB_TOKEN` | Token for the GitHub API used when loading corpora (optional; without it GitHub allows 60 requests per hour and IP address; the test stack passes it through, CI sets it) |
+| `GITHUB_TOKEN` | Token for the GitHub API used when loading corpora (optional; without it GitHub allows 60 requests per hour and IP address; set but empty removes a stored token; a rejected token falls back to anonymous requests; the test stack passes it through, CI sets it) |
 
 These variables are read by `post-install.xq` (runs as admin) and written to `/db/dracor/config-v1.xml` and `/db/dracor/secrets.xml` on every package install; unset variables keep the stored value. Regular API code can't read them: `environment-variable()` returns nothing for non-DBA users. So a value can be changed either by setting the variable and redeploying the package, or by writing it into the documents directly. The DraCor servers do the latter: the api role of dracor-org-deployment writes `api-base`, `fuseki` and `gh-webhook` on every playbook run and sets none of these variables, so secrets don't appear in the eXist-db service environment.
 

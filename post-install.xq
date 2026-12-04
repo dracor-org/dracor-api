@@ -105,7 +105,8 @@ declare function local:update-config-file() as item()* {
  : - GITHUB_WEBHOOK_SECRET: secret for the GitHub webhook
  : - FUSEKI_SECRET: admin password for the fuseki server
  : - GITHUB_TOKEN: token for the GitHub API (optional; without it GitHub allows
- : only 60 requests per hour and IP address)
+ : only 60 requests per hour and IP address). Unlike the other variables,
+ : setting it to an empty value removes the stored token.
  :)
 declare function local:update-secrets-file() as item()* {
   if (doc($config:secrets-file)/secrets) then (
@@ -128,11 +129,15 @@ declare function local:update-secrets-file() as item()* {
     "gh-webhook",
     "GITHUB_WEBHOOK_SECRET"
   ),
-  local:set-from-env(
-    doc($config:secrets-file)/secrets,
-    "gh-token",
-    "GITHUB_TOKEN"
-  )
+  if (environment-variable("GITHUB_TOKEN") = "") then (
+    util:log-system-out("Removing gh-token as GITHUB_TOKEN is empty"),
+    update delete doc($config:secrets-file)/secrets/gh-token
+  ) else
+    local:set-from-env(
+      doc($config:secrets-file)/secrets,
+      "gh-token",
+      "GITHUB_TOKEN"
+    )
 };
 
 (: elevate privileges for github webhook :)

@@ -70,7 +70,8 @@ image itself doesn't set any of them.
 
 The values are stored in `/db/dracor/config-v1.xml` and `/db/dracor/secrets.xml`
 whenever the package is installed. Variables that are set replace the stored
-values; unset (or empty) variables keep them.
+values; unset (or empty) variables keep them. Only `GITHUB_TOKEN`, if set but
+empty, removes a stored token.
 
 In the Docker image the package is only installed on the first start, i.e. with
 an empty data volume. With an existing data volume eXist DB keeps the installed
