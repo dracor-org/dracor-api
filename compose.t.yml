@@ -50,6 +50,9 @@ services:
           https://api.github.com/rate_limit | tr -d '\r' || true)
         remaining=$$(echo "$$headers" |
           grep -i '^x-ratelimit-remaining:' | cut -d ' ' -f 2 || true)
+        limit=$$(echo "$$headers" |
+          grep -i '^x-ratelimit-limit:' | cut -d ' ' -f 2 || true)
+        echo "GitHub API requests left: $${remaining:-?} of $${limit:-?}"
         if [ "$$remaining" = 0 ]; then
           reset=$$(echo "$$headers" |
             grep -i '^x-ratelimit-reset:' | cut -d ' ' -f 2 || true)
