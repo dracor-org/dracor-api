@@ -5,6 +5,8 @@ xquery version "3.1";
  :)
 module namespace gh = "http://dracor.org/ns/exist/v1/github";
 
+import module namespace config = "http://dracor.org/ns/exist/v1/config" at "config.xqm";
+
 (:~
  : Analyze repository URL
  :
@@ -46,12 +48,43 @@ declare function local:get-head-sha($repo as map(*)) as xs:string* {
     "/git/refs/heads/" ||
     $repo?branch
   let $response := hc:send-request(
-    <hc:request href="{ $ref-url }" method="get" />
+    <hc:request href="{ $ref-url }" method="get">
+      {
+        if ($config:gh-token) then
+          <hc:header name="Authorization" value="Bearer { $config:gh-token }" />
+        else (
+        )
+      }
+    </hc:request>
   )
   let $status := string($response[1]/@status)
+  let $header := function ($name) {
+    $response[1]/hc:header[lower-case(@name) = $name]/@value/string()
+  }
   let $json := if ($status = "200") then
     $response[2] => util:base64-decode() => parse-json()
-  else (
+  else if (
+    $status = ("403", "429") and $header("x-ratelimit-remaining") = "0"
+  ) then (
+    util:log-system-out(
+      "GitHub API rate limit exceeded, cannot fetch " ||
+        $ref-url ||
+        (
+          $header("x-ratelimit-reset")[. castable as xs:integer]!(
+            ", resets at " ||
+              xs:dateTime("1970-01-01T00:00:00Z") +
+                xs:dayTimeDuration("PT" || . || "S")
+          )
+        ) ||
+        (
+          if ($config:gh-token) then
+            ""
+          else
+            " (set GITHUB_TOKEN to raise it)"
+        )
+    ),
+    map {}
+  ) else (
     util:log-system-out(
       "Failed to fetch " || $ref-url || " Status: " || $status
     ),

@@ -38,8 +38,12 @@ jobs:
       - run: docker --version
       - name: Start the docker-compose stack
         run: docker compose up --detach --wait
+        env:
+          # raises the rate limit of the GitHub API for loading the corpus
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       # `up --wait` doesn't wait for the loadtest container to finish
       - name: Wait for the test corpus to be loaded
+        id: load
         run: |
           status=$(docker wait "$(docker compose ps --all --quiet loadtest)")
           if [ "$status" != 0 ]; then
@@ -85,7 +89,7 @@ jobs:
         run: ./test/scratch-corpus.sh delete
 
       - name: Test API with invalid data with schemathesis
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.load.outcome == 'success' }}
         uses: schemathesis/action@b0cacf86f25caaa79ac110cc2077afd70fdd67ff # v3.1.0
         with:
           # keep in sync with the version used for test/schemathesis.sh
@@ -99,14 +103,14 @@ jobs:
             --phases examples,coverage,fuzzing
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.load.outcome == 'success' }}
         with:
           python-version: '3.12'
       - name: Test DTS endpoints with the DTS validator and contract tests
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.load.outcome == 'success' }}
         run: ./test/dts-validator.sh http://localhost:8081/exist/restxq/v1/dts
       - name: Upload DTS test reports
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.load.outcome == 'success' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dts-reports

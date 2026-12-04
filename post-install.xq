@@ -104,6 +104,8 @@ declare function local:update-config-file() as item()* {
  :
  : - GITHUB_WEBHOOK_SECRET: secret for the GitHub webhook
  : - FUSEKI_SECRET: admin password for the fuseki server
+ : - GITHUB_TOKEN: token for the GitHub API (optional; without it GitHub allows
+ : only 60 requests per hour and IP address)
  :)
 declare function local:update-secrets-file() as item()* {
   if (doc($config:secrets-file)/secrets) then (
@@ -125,6 +127,11 @@ declare function local:update-secrets-file() as item()* {
     doc($config:secrets-file)/secrets,
     "gh-webhook",
     "GITHUB_WEBHOOK_SECRET"
+  ),
+  local:set-from-env(
+    doc($config:secrets-file)/secrets,
+    "gh-token",
+    "GITHUB_TOKEN"
   )
 };
 

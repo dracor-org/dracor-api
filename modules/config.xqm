@@ -95,6 +95,11 @@ declare variable $config:fuseki-pw := doc(
   $config:secrets-file
 )//fuseki/normalize-space();
 
+(: optional token for the GitHub API, raises its rate limit :)
+declare variable $config:gh-token := doc(
+  $config:secrets-file
+)//gh-token/normalize-space();
+
 (: the directory path in corpus repos where the TEI files reside :)
 declare variable $config:corpus-repo-prefix := "tei";
 
