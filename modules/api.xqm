@@ -148,11 +148,11 @@ function api:info() {
  :)
 declare
   %rest:GET
-  %rest:path("/v1/info/updates")
+  %rest:path("/v1/updates")
   %rest:produces("application/json")
   %output:media-type("application/json")
   %output:method("json")
-function api:info-updates() {
+function api:updates() {
   let $lastModified := max(
     for $doc in collection($config:corpora-root)
     let $uri := document-uri($doc)

@@ -60,7 +60,7 @@ jobs:
       - name: Wait for the derived data to be synced
         run: |
           for i in $(seq 60); do
-            updates=$(curl --silent http://localhost:8081/exist/restxq/v1/info/updates)
+            updates=$(curl --silent http://localhost:8081/exist/restxq/v1/updates)
             if ! jq --exit-status 'has("pendingSyncs")' <<< "$updates" > /dev/null
             then
               exit 0
