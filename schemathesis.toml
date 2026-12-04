@@ -131,3 +131,10 @@ checks.positive_data_acceptance.expected-statuses = ["2xx", "400", "401", "404",
 [[operations]]
 include-operation-id-regex = "^oai-pmh(-post)?$"
 checks.negative_data_rejection.enabled = false
+
+# The API root is /v1 for eXist-db, which doesn't match /v1/ and can't
+# declare it either. The servers' nginx maps /api/v1/ to it, but the tests
+# run against eXist-db directly.
+[[operations]]
+include-operation-id = "api-base"
+enabled = false

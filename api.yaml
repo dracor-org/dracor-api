@@ -74,7 +74,7 @@ tags:
     description: GitHub webhook that triggers corpus updates.
 
 paths:
-  /info:
+  /:
     get:
       summary: API info
       description: >-
@@ -83,8 +83,39 @@ paths:
         calculations of network metrics will use; the version that calculated
         the metrics of a play is part of
         `/corpora/{corpusname}/plays/{playname}/metrics`.
+      operationId: api-base
+      tags: [public]
+      responses:
+        '200':
+          description: Returns JSON object
+          content:
+            application/json:
+              example: |
+                {
+                  "name": "DraCor",
+                  "version": "1.0.0",
+                  "status": "stable",
+                  "existdb": "6.4.0",
+                  "base": "https://dracor.org/api/v1",
+                  "openapi": "https://dracor.org/api/v1/openapi.yaml",
+                  "metricsService": {
+                    "name": "dracor-metrics",
+                    "version": "1.7.0",
+                    "networkx": "3.7"
+                  }
+                }
+              schema:
+                $ref: '#/components/schemas/Info'
+
+  /info:
+    get:
+      summary: API info (deprecated)
+      description: >-
+        Same as the API root `/`, which should be used instead. This
+        endpoint will be removed in the next major version.
       operationId: api-info
       tags: [public]
+      deprecated: true
       responses:
         '200':
           description: Returns JSON object

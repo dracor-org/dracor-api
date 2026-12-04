@@ -120,7 +120,7 @@ jobs:
     timeout-minutes: 10
     environment:
       name: ${{ needs.build.outputs.environment }}
-      url: https://${{ vars.DEPLOY_HOST }}/api/v1/info
+      url: https://${{ vars.DEPLOY_HOST }}/api/v1
     concurrency:
       group: deploy-${{ needs.build.outputs.environment }}
       cancel-in-progress: false
@@ -181,12 +181,12 @@ jobs:
           VERSION: ${{ needs.build.outputs.version }}
         run: |
           for _ in $(seq 1 12); do
-            deployed=$(curl -fsS --max-time 10 "$API_BASE/info" | jq -r .version || true)
+            deployed=$(curl -fsS --max-time 10 "$API_BASE" | jq -r .version || true)
             echo "Deployed version: $deployed"
             if [ "$deployed" = "$VERSION" ]; then
               exit 0
             fi
             sleep 5
           done
-          echo "::error::Expected version $VERSION at $API_BASE/info"
+          echo "::error::Expected version $VERSION at $API_BASE"
           exit 1
