@@ -139,7 +139,7 @@ function api:info() {
 };
 
 (:~
- : Database updates
+ : Update status
  :
  : Shows when the corpora were last modified, which corpora are being loaded
  : and how many sync jobs are pending. Experimental.
@@ -148,11 +148,11 @@ function api:info() {
  :)
 declare
   %rest:GET
-  %rest:path("/v1/updates")
+  %rest:path("/v1/update-status")
   %rest:produces("application/json")
   %output:media-type("application/json")
   %output:method("json")
-function api:updates() {
+function api:update-status() {
   let $lastModified := max(
     for $doc in collection($config:corpora-root)
     let $uri := document-uri($doc)

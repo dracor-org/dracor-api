@@ -107,9 +107,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/Info'
 
-  /updates:
+  /update-status:
     get:
-      summary: "[Experimental] Database updates"
+      summary: "[Experimental] Update status"
       description: |
         **⚠ Experimental — response shape and semantics may change in future
         releases. Do not rely on this endpoint for stable integrations.**
@@ -117,7 +117,7 @@ paths:
         Shows when the corpora were last modified, which corpora are being
         loaded and how many jobs updating the derived data are pending. Fields
         for loads and syncs are only present while there are any.
-      operationId: api-updates
+      operationId: update-status
       tags: [public]
       x-dracor-experimental: true
       responses:
@@ -132,7 +132,7 @@ paths:
                   "pendingSyncs": 42
                 }
               schema:
-                $ref: '#/components/schemas/Updates'
+                $ref: '#/components/schemas/UpdateStatus'
 
   /corpora:
     get:
@@ -2313,7 +2313,7 @@ components:
         - existdb
         - base
         - openapi
-    Updates:
+    UpdateStatus:
       type: object
       properties:
         lastModified:
