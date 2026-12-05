@@ -89,6 +89,8 @@ declare %private function sync:record($paths as map(*), $modified) {
  : Metrics and sitelinks are fetched before anything is stored. If the network
  : metrics can't be calculated (e.g. the metrics service fails), the previous
  : metrics are kept and the play stays pending, so that the job retries it.
+ : If the Wikidata query for the sitelinks fails, wd:query-failed is raised
+ : before anything is stored, and the job retries the play as well.
  :
  : Two syncs of a play can run at the same time when the play changes while it
  : is being synced. A sync that finds the TEI document changed before it writes
