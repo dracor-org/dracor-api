@@ -32,6 +32,9 @@ env:
 jobs:
   schemathesis:
     name: Schemathesis
+    # Dependabot only updates actions, which the run on main after merging
+    # tests anyway. The PR author is checked since a re-run changes the actor.
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
