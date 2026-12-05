@@ -29,7 +29,7 @@ containers. The **eXist database** will become available under
 http://localhost:8080/. To check that the DraCor API is up run
 
 ```sh
-curl http://localhost:8088/api/v1/info
+curl http://localhost:8088/api/v1
 ```
 
 By default, when you run `docker compose up` for the first time, a password for
@@ -133,7 +133,7 @@ COMPOSE_FILE=compose.yml:compose.t.yml docker compose up --build --wait
 In this setup the API is served on port **8081** (not 8088):
 
 ```sh
-curl http://localhost:8081/exist/restxq/v1/info
+curl http://localhost:8081/exist/restxq/v1
 curl http://localhost:8081/exist/restxq/v1/corpora/test
 ```
 

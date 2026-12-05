@@ -70,7 +70,8 @@ declare variable $api:metadata-columns := (
 (:~
  : API base
  :
- : Mirrors api:info
+ : Shows version numbers of the dracor-api app, the underlying eXist-db and the
+ : configured metrics service.
  :
  : @result JSON object
  :)
@@ -86,8 +87,7 @@ function api:base() {
 (:~
  : API info
  :
- : Shows version numbers of the dracor-api app, the underlying eXist-db and the
- : configured metrics service.
+ : Deprecated, same as api:base, which returns this.
  :
  : @result JSON object
  :)

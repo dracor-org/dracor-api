@@ -76,7 +76,7 @@ def api(request):
     auth = (os.environ.get("EXIST_USER", "admin"), os.environ.get("EXIST_PASSWORD", ""))
     api = API(request.config.getoption("--api-base"), auth)
     try:
-        api.get("/info").raise_for_status()
+        api.get("").raise_for_status()
     except requests.RequestException as error:
         pytest.exit(f"No DraCor API at {api.base}: {error}", returncode=1)
 

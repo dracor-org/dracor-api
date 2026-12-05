@@ -46,8 +46,8 @@ jobs:
             docker compose logs loadtest api
             exit 1
           fi
-      - name: Test if /info returns a response
-        run: curl --verbose http://localhost:8081/exist/restxq/v1/info
+      - name: Test if the API root returns a response
+        run: curl --verbose http://localhost:8081/exist/restxq/v1
       - name: Test if corpus returns a response
         run: curl --verbose http://localhost:8081/exist/restxq/v1/corpora/test
 
