@@ -98,7 +98,6 @@ paths:
                   "existdb": "6.4.0",
                   "base": "https://dracor.org/api/v1",
                   "openapi": "https://dracor.org/api/v1/openapi.yaml",
-                  "lastModified": "2026-06-07T14:23:11.456Z",
                   "metricsService": {
                     "name": "dracor-metrics",
                     "version": "1.7.0",
@@ -107,6 +106,33 @@ paths:
                 }
               schema:
                 $ref: '#/components/schemas/Info'
+
+  /update-status:
+    get:
+      summary: "[Experimental] Update status"
+      description: |
+        **⚠ Experimental — response shape and semantics may change in future
+        releases. Do not rely on this endpoint for stable integrations.**
+
+        Shows when the corpora were last modified, which corpora are being
+        loaded and how many jobs updating the derived data are pending. Fields
+        for loads and syncs are only present while there are any.
+      operationId: update-status
+      tags: [public]
+      x-dracor-experimental: true
+      responses:
+        '200':
+          description: Returns JSON object
+          content:
+            application/json:
+              example: |
+                {
+                  "lastModified": "2026-06-07T14:23:11.456Z",
+                  "activeLoads": ["ger"],
+                  "pendingSyncs": 42
+                }
+              schema:
+                $ref: '#/components/schemas/UpdateStatus'
 
   /corpora:
     get:
@@ -2275,6 +2301,21 @@ components:
         openapi:
           type: string
           format: url
+        metricsService:
+          $ref: '#/components/schemas/MetricsService'
+          description: >-
+            The metrics service configured for new calculations. Missing if
+            the service can't be reached.
+      required:
+        - name
+        - version
+        - status
+        - existdb
+        - base
+        - openapi
+    UpdateStatus:
+      type: object
+      properties:
         lastModified:
           type: string
           format: date-time
@@ -2289,11 +2330,6 @@ components:
           items:
             type: string
           x-dracor-feature: service_active_loads
-        metricsService:
-          $ref: '#/components/schemas/MetricsService'
-          description: >-
-            The metrics service configured for new calculations. Missing if
-            the service can't be reached.
         pendingSyncs:
           type: integer
           description: >-
@@ -2302,13 +2338,6 @@ components:
             at least one such job is pending; until then responses
             including this data may not reflect the latest changes.
           x-dracor-feature: service_pending_syncs
-      required:
-        - name
-        - version
-        - status
-        - existdb
-        - base
-        - openapi
     MetricsService:
       type: object
       description: Name and versions of a DraCor metrics service

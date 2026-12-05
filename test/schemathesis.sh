@@ -18,7 +18,7 @@ st() {
 # Metrics, sitelinks and RDF are updated by sync jobs scheduled after the
 # plays have been stored. Until then the responses lack the metrics.
 for i in $(seq 60); do
-  curl --silent http://localhost:8081/exist/restxq/v1/info |
+  curl --silent http://localhost:8081/exist/restxq/v1/update-status |
     grep --quiet '"pendingSyncs"' || break
   [ "$i" = 60 ] && echo "Syncs still pending after 5 minutes" >&2 && exit 1
   sleep 5
