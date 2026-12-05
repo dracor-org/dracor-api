@@ -58,18 +58,20 @@ When running the `dracor/api` image without the compose files of this
 repository, set the following environment variables for the container. The
 image itself doesn't set any of them.
 
-| Variable                | Default if never set             |
-| ----------------------- | -------------------------------- |
-| `DRACOR_API_BASE`       | `https://dracor.org/api/v1`      |
-| `DRACOR_ID_BASE`        | `https://dracor.org/id`          |
-| `FUSEKI_SERVER`         | `http://localhost:3030/dracor/`  |
-| `METRICS_SERVER`        | `http://localhost:8030/metrics`  |
-| `FUSEKI_SECRET`         | empty                            |
-| `GITHUB_WEBHOOK_SECRET` | empty (webhook disabled)         |
+| Variable                | Default if never set                    |
+| ----------------------- | --------------------------------------- |
+| `DRACOR_API_BASE`       | `https://dracor.org/api/v1`             |
+| `DRACOR_ID_BASE`        | `https://dracor.org/id`                 |
+| `FUSEKI_SERVER`         | `http://localhost:3030/dracor/`         |
+| `METRICS_SERVER`        | `http://localhost:8030/metrics`         |
+| `FUSEKI_SECRET`         | empty                                   |
+| `GITHUB_WEBHOOK_SECRET` | empty (webhook disabled)                |
+| `GITHUB_TOKEN`          | empty (60 GitHub API requests per hour) |
 
 The values are stored in `/db/dracor/config-v1.xml` and `/db/dracor/secrets.xml`
 whenever the package is installed. Variables that are set replace the stored
-values; unset (or empty) variables keep them.
+values; unset (or empty) variables keep them. Only `GITHUB_TOKEN`, if set but
+empty, removes a stored token.
 
 In the Docker image the package is only installed on the first start, i.e. with
 an empty data volume. With an existing data volume eXist DB keeps the installed

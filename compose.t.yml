@@ -12,6 +12,9 @@ services:
     environment:
       - DRACOR_API_BASE=http://localhost:8081/exist/restxq/v1
       - GITHUB_WEBHOOK_SECRET=qwerty
+      # optional, raises the rate limit of the GitHub API (60 requests per
+      # hour and IP address without it)
+      - GITHUB_TOKEN
       # sync derived data soon after loading, so the tests needn't wait long
       - DRACOR_SYNC_DELAY=5
       - EXIST_PASSWORD=
@@ -27,6 +30,8 @@ services:
     depends_on:
       api:
         condition: service_healthy
+    environment:
+      - GITHUB_TOKEN
     volumes:
       - ./test/test.json:/test.json:ro
     command:
@@ -34,6 +39,28 @@ services:
       - -c
       - |
         set -e
+        # Loading the corpus asks the GitHub API for the commit to load. The
+        # rate_limit endpoint itself doesn't count against the limit.
+        echo "Checking the GitHub API rate limit..."
+        set --
+        if [ -n "$$GITHUB_TOKEN" ]; then
+          set -- -H "Authorization: Bearer $$GITHUB_TOKEN"
+        fi
+        headers=$$(curl -s -D - -o /dev/null "$$@" \
+          https://api.github.com/rate_limit | tr -d '\r' || true)
+        remaining=$$(echo "$$headers" |
+          grep -i '^x-ratelimit-remaining:' | cut -d ' ' -f 2 || true)
+        limit=$$(echo "$$headers" |
+          grep -i '^x-ratelimit-limit:' | cut -d ' ' -f 2 || true)
+        echo "GitHub API requests left: $${remaining:-?} of $${limit:-?}"
+        if [ "$$remaining" = 0 ]; then
+          reset=$$(echo "$$headers" |
+            grep -i '^x-ratelimit-reset:' | cut -d ' ' -f 2 || true)
+          echo "GitHub API rate limit exhausted, resets at" \
+            "$$(date -u -d "@$$reset" +%H:%M:%S) UTC." \
+            "Setting GITHUB_TOKEN raises the limit." >&2
+          exit 1
+        fi
         echo "Registering test corpus..."
         curl -sf -X POST -u admin: \
           -H 'Content-Type: application/json' \
