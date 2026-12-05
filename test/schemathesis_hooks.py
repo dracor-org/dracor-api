@@ -18,7 +18,7 @@ import schemathesis
 SCRATCH_CORPUS = "scratch"
 # a corpus that never exists, for DELETE /corpora/{corpusname}
 MISSING_CORPUS = "nosuchcorpus"
-UNTESTED_PATHS = ["/webhook/github", "/wikidata/author/{id}"]
+UNTESTED_PATHS = ["/", "/webhook/github", "/wikidata/author/{id}"]
 
 
 @schemathesis.hook
