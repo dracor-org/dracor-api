@@ -116,8 +116,13 @@ declare function metrics:update-sitelinks(
 ) {
   if ($id ne "") then
     let $log := util:log-system-out("querying sitelinks for " || $collection)
-    let $sitelinks := metrics:get-sitelinks($id)
-    return ($sitelinks, xmldb:store($collection, "sitelinks.xml", $sitelinks))
+    return try {
+      let $sitelinks := metrics:get-sitelinks($id)
+      return ($sitelinks, xmldb:store($collection, "sitelinks.xml", $sitelinks))
+    } catch wd:query-failed {
+      (: keep the previously stored sitelinks :)
+      util:log-system-out($err:description)
+    }
   else (
   )
 };
