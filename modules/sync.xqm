@@ -22,6 +22,7 @@ module namespace sync = "http://dracor.org/ns/exist/v1/sync";
 declare namespace tei = "http://www.tei-c.org/ns/1.0";
 declare namespace rest = "http://exquery.org/ns/restxq";
 declare namespace http = "http://expath.org/ns/http-client";
+declare namespace wd = "http://dracor.org/ns/exist/v1/wikidata";
 
 import module namespace config = "http://dracor.org/ns/exist/v1/config" at "config.xqm";
 import module namespace dutil = "http://dracor.org/ns/exist/v1/util" at "util.xqm";
@@ -89,8 +90,9 @@ declare %private function sync:record($paths as map(*), $modified) {
  : Metrics and sitelinks are fetched before anything is stored. If the network
  : metrics can't be calculated (e.g. the metrics service fails), the previous
  : metrics are kept and the play stays pending, so that the job retries it.
- : If the Wikidata query for the sitelinks fails, wd:query-failed is raised
- : before anything is stored, and the job retries the play as well.
+ : If the Wikidata query for the sitelinks fails, the previous sitelinks are
+ : kept, but the metrics and RDF are still updated. The play stays pending, so
+ : that the job retries the sitelinks.
  :
  : Two syncs of a play can run at the same time when the play changes while it
  : is being synced. A sync that finds the TEI document changed before it writes
@@ -126,8 +128,11 @@ declare function sync:play(
       util:log-system-out("Sync: network metrics failed for " || $url), false()
     ) else
       let $wikidata-id := dutil:get-play-wikidata-id($tei)
+      (: false() if the sitelinks couldn't be queried :)
       let $sitelinks := if ($wikidata-id) then
-        metrics:get-sitelinks($wikidata-id)
+        try { metrics:get-sitelinks($wikidata-id) } catch wd:query-failed {
+          util:log-system-out("Sync: " || $err:description), false()
+        }
       else (
       )
       return if (sync:changed($paths, $modified)) then
@@ -135,10 +140,12 @@ declare function sync:play(
       else
         (: the RDF includes the metrics, so they need to be stored first :)
         let $stored-metrics := xmldb:store($collection, "metrics.xml", $metrics)
-        let $stored-sitelinks := if (exists($sitelinks)) then
+        let $stored-sitelinks := if ($sitelinks instance of element()) then
           xmldb:store($collection, "sitelinks.xml", $sitelinks)
         (: remove sitelinks of a play that has lost its Wikidata ID :)
-        else if (doc-available($paths?files?sitelinks)) then
+        else if (
+          empty($sitelinks) and doc-available($paths?files?sitelinks)
+        ) then
           xmldb:remove($collection, "sitelinks.xml")
         else (
         )
@@ -156,8 +163,12 @@ declare function sync:play(
            : than tei.xml for synced
            :)
           let $stored-rdf := xmldb:store($collection, "rdf.xml", $rdf)
-          let $recorded := sync:record($paths, $modified)
-          return true()
+          (: without sync.xml the play stays pending, the job retries it :)
+          return if ($sitelinks instance of xs:boolean) then
+            false()
+          else
+            let $recorded := sync:record($paths, $modified)
+            return true()
 };
 
 (:~
