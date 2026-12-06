@@ -246,3 +246,18 @@ def test_check_corpus_update_several_repos(api, rest, corpus):
     assert check_update(rest, corpus_xml("teiHeader")) == ""
     message = check_update(rest, corpus_xml("teiHeader", repo="https://github.com/x/y"))
     assert message.endswith(f"instead of '{REPO}'")
+
+
+def test_check_corpus_update_unpin_branch(rest, corpus):
+    # a corpus following a branch may go back to the main branch
+    store(rest, corpus, corpus_xml("teiHeader", repo=f"{REPO}#dev"))
+    assert check_update(rest, corpus_xml("teiHeader")) == ""
+    assert check_update(rest, corpus_xml("teiHeader", repo=f"{REPO}#dev")) == ""
+    message = check_update(rest, corpus_xml("teiHeader", repo=f"{REPO}#other"))
+    assert message.endswith(f"instead of '{REPO}#dev'")
+
+
+def test_check_corpus_update_pin_branch(rest, repo_corpus):
+    # but a corpus following the main branch may not be pinned to another one
+    message = check_update(rest, corpus_xml("teiHeader", repo=f"{REPO}#dev"))
+    assert message.endswith(f"instead of '{REPO}'")
