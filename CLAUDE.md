@@ -131,7 +131,7 @@ GitHub push → POST /webhook/github
 
 ### External Integrations
 
-- **Wikidata** — author/play metadata enrichment via SPARQL
+- **Wikidata** — author/play metadata enrichment via SPARQL, using the QLever-based query service at `query-next.wikidata.org` (it requires `Accept: application/sparql-results+xml`; `application/xml` gets a 500)
 - **Fuseki** — RDF triple store (configured via `FUSEKI_SERVER` env var)
 - **dracor-metrics service** — separate service for network metrics (configured via `METRICS_SERVER` env var)
 

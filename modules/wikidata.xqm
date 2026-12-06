@@ -15,10 +15,78 @@ import module namespace dutil = "http://dracor.org/ns/exist/v1/util" at "util.xq
 declare variable $wd:user-agent := "DraCor API (https://dracor.org) version " ||
   config:expath-descriptor()/@version;
 
-declare variable $wd:sparql-endpoint := "https://query.wikidata.org/sparql";
+declare variable $wd:sparql-endpoint :=
+  "https://query-next.wikidata.org/sparql";
+
+(: seconds, the query service itself gives up after 60 s :)
+declare variable $wd:timeout := 30;
+
+(:~
+ : Message from the error response of the query service
+ :
+ : @param $response Response of hc:send-request
+ :)
+declare function wd:error-message($response as item()*) as xs:string? {
+  let $type := $response[1]//hc:body/@media-type/string()
+  return if (starts-with($type, "application/json")) then
+    try {
+      ($response[2] => util:base64-decode() => parse-json())?message!string()
+    } catch * { () }
+  else if (starts-with($type, "text/plain")) then
+    string($response[2])
+  else (
+  )
+};
+
+(:~
+ : Send a SPARQL query to the Wikidata Query Service
+ :
+ : Raises wd:query-failed if the request fails or doesn't return SPARQL
+ : results. The error value is a map with the HTTP status (if there was a
+ : response) and the error message.
+ :
+ : @param $sparql SPARQL query
+ : @return SPARQL query results document
+ :)
+declare function wd:sparql-query($sparql as xs:string) as document-node() {
+  let $url := $wd:sparql-endpoint || "?query=" || xmldb:encode($sparql)
+  let $request := <hc:request
+    href="{ $url }"
+    method="get"
+    timeout="{ $wd:timeout }"
+  >
+    <hc:header name="Accept" value="application/sparql-results+xml" />
+    <hc:header name="User-Agent" value="{ $wd:user-agent }" />
+  </hc:request>
+  let $response := try { hc:send-request($request) } catch * {
+    error(
+      xs:QName("wd:query-failed"),
+      "Wikidata query failed: " || $err:description,
+      map {"message": $err:description}
+    )
+  }
+  let $status := $response[1]/@status/string()
+  let $type := $response[1]//hc:body/@media-type/string()
+  return if (
+    $status = "200" and starts-with($type, "application/sparql-results+xml")
+  ) then
+    $response[2]
+  else
+    let $message := wd:error-message($response)
+    return error(
+      xs:QName("wd:query-failed"),
+      "Wikidata query failed with status " ||
+        $status ||
+        string-join($message!(": " || .)),
+      map {"status": $status, "message": $message}
+    )
+};
 
 (:~
  : Query links to wikipedia articles for given wikidata ID
+ :
+ : Raises wd:query-failed if the query fails, so that callers can keep
+ : previously stored sitelinks.
  :
  : @param $id Wikidata ID (of a play)
  :)
@@ -29,13 +97,14 @@ declare function wd:get-sitelinks($id as xs:string) as xs:string* {
     ' .
       FILTER (regex(str(?sitelink), "[.]wikipedia[.]org"))
     }'
-  let $url := $wd:sparql-endpoint || "?query=" || xmldb:encode($sparql)
-  let $request := <hc:request href="{ $url }" method="get">
-    <hc:header name="Accept" value="application/xml" />
-    <hc:header name="User-Agent" value="{ $wd:user-agent }" />
-  </hc:request>
-  let $response := hc:send-request($request)
-  return $response[2]//sparqlres:sparql/sparqlres:results/sparqlres:result/sparqlres:binding/sparqlres:uri/text()
+  let $results := try { wd:sparql-query($sparql) } catch wd:query-failed {
+    error(
+      $err:code,
+      'Failed to query sitelinks for "' || $id || '": ' || $err:description,
+      $err:value
+    )
+  }
+  return $results//sparqlres:sparql/sparqlres:results/sparqlres:result/sparqlres:binding/sparqlres:uri/text()
 };
 
 (:~
@@ -72,20 +141,10 @@ WHERE {
     '". }
 }'
 
-  let $url := $wd:sparql-endpoint || "?query=" || xmldb:encode($sparql)
-  let $request := <hc:request href="{ $url }" method="get">
-    <hc:header name="Accept" value="application/xml" />
-    <hc:header name="User-Agent" value="{ $wd:user-agent }" />
-  </hc:request>
-  let $response := hc:send-request($request)
-  let $status := $response[1]/@status/string()
-  let $type := $response[1]//hc:body/@media-type/string()
-
-  return if (
-    $status = "200" and starts-with($type, "application/sparql-results+xml")
-  ) then
-    let $bindings :=
-    $response[2]//sparqlres:sparql/sparqlres:results/sparqlres:result/sparqlres:binding
+  return try {
+    let $bindings := wd:sparql-query(
+      $sparql
+    )//sparqlres:sparql/sparqlres:results/sparqlres:result/sparqlres:binding
     let $img := $bindings[@name = "img"][1]/sparqlres:uri/string()
 
     return map:merge(
@@ -124,20 +183,21 @@ WHERE {
         )
       )
     )
-  else (
+  } catch wd:query-failed {
     util:log-system-out(
-      'Failed to query author info for "' || $id || '", status: ' || $status
+      'Failed to query author info for "' || $id || '": ' || $err:description
     ),
     map:merge(
       (
-        map:entry("error", "Wikidata query failed with status " || $status),
-        if (starts-with($type, "text/plain")) then
-          map:entry("errorMessage", $response[2])
-        else (
-        )
+        map:entry(
+          "error",
+          "Wikidata query failed" ||
+            string-join($err:value?status!(" with status " || .))
+        ),
+        $err:value?message!map:entry("errorMessage", .)
       )
     )
-  )
+  }
 };
 
 (:~
