@@ -875,7 +875,9 @@ declare function dutil:qname-string($element as element()) as xs:string {
  : The new document must have a corpus root element and keep the corpus name,
  : which also is the name of the corpus collection. If the corpus has a
  : repository, the document must keep it, too, since webhooks find the corpus
- : by its repository.
+ : by its repository. Only a repository pinned to a branch (`repo#branch`) may
+ : be replaced by the plain one, so a corpus can go back to following the main
+ : branch.
  :
  : @param $data corpus.xml as document node or string
  : @param $corpusname Name of the corpus to be updated
@@ -901,6 +903,7 @@ declare function dutil:check-corpus-update(
   let $root := dutil:corpus-root($element)
   let $info := dutil:get-corpus-info($root)
   let $repo := dutil:get-corpus-info-by-name($corpusname)?repository
+  let $allowed := ($repo, $repo!replace(., "#.*$", ""))
 
   return if (not($element)) then
     "corpus.xml is not well-formed XML"
@@ -912,7 +915,7 @@ declare function dutil:check-corpus-update(
       "' instead of '" ||
       $corpusname ||
       "'"
-  else if (exists($repo) and not($info?repository = $repo)) then
+  else if (exists($repo) and not($info?repository = $allowed)) then
     "corpus.xml has repository '" ||
       string-join($info?repository, "', '") ||
       "' instead of '" ||
