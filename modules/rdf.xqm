@@ -153,7 +153,7 @@ declare function drdf:play-to-rdf(
           $author-names?*[?lang = $lang]?name
         else if (
           not($play//tei:titleStmt//tei:author/@xml:lang) and
-            $play/@xml:lang = $lang
+            dutil:get-play-language($play) = $lang
         ) then
           $author-names?1?name || ": "
         else
@@ -378,7 +378,7 @@ declare function drdf:play-to-rdf(
             if ($persName/@xml:lang) then
               $persName/@xml:lang
             else
-              $play/@xml:lang
+              dutil:get-play-language($play)
           }"
         >{ $persName/string() }</rdfs:label>
       }

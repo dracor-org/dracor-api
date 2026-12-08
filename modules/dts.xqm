@@ -441,7 +441,10 @@ declare function local:citable-unit(
   $ref as xs:string,
   $parent-ref as xs:string?
 ) as map(*) {
-  let $lang := ($unit/ancestor-or-self::*/@xml:lang)[last()]/string()
+  let $lang := (
+    ($unit/ancestor-or-self::*/@xml:lang)[last()],
+    $unit/ancestor::tei:TEI/tei:teiHeader/tei:profileDesc/tei:langUsage/tei:language[1]/@ident
+  )[1]/string()
   let $head := normalize-space($unit/tei:head[1])
   let $extensions := map:merge(
     (
@@ -575,7 +578,7 @@ declare function local:corpus-object($corpusname as xs:string) as map(*) {
  : Return Dublin Core metadata of a play.
  :)
 declare function local:play-dublin-core($tei as element(tei:TEI)) as map(*) {
-  let $lang := $tei/@xml:lang/string()
+  let $lang := dutil:get-play-language($tei)
   let $titles := dutil:get-titles($tei)
   let $authors := dutil:get-authors($tei)
   let $localized := function ($value as xs:string) as map(*) {

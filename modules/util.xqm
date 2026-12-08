@@ -111,6 +111,22 @@ declare function dutil:get-dracor-id($tei as element(tei:TEI)) as xs:string* {
 };
 
 (:~
+ : Return the language of a play (see dracor-org/dracor-schema#209): the
+ : `xml:lang` of `text/body` or its closest ancestor, otherwise the first
+ : language in `langUsage`.
+ :
+ : @param $tei TEI document
+ :)
+declare function dutil:get-play-language(
+  $tei as element(tei:TEI)
+) as xs:string? {
+  (
+    $tei/tei:text/tei:body/ancestor-or-self::*[@xml:lang][1]/@xml:lang,
+    $tei/tei:teiHeader/tei:profileDesc/tei:langUsage/tei:language[1]/@ident
+  )[1]/string()
+};
+
+(:~
  : Return the identifier URI of a play, e.g. https://dracor.org/id/ger000088.
  :
  : @param $id DraCor ID of the play
@@ -1381,7 +1397,7 @@ declare function dutil:get-titles(
   $tei as element(tei:TEI),
   $lang as xs:string
 ) as map(*) {
-  if ($lang = $tei/@xml:lang) then
+  if ($lang = dutil:get-play-language($tei)) then
     dutil:get-titles($tei)
   else
     let $title := $tei//tei:fileDesc/tei:titleStmt/tei:title[@xml:lang =

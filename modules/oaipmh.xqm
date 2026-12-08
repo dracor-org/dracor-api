@@ -28,8 +28,9 @@ xquery version "3.1";
  : the remaining metadata, which requires scanning the plays, only for the
  : records returned.
  :
- : The languages of a corpus are derived from `TEI/@xml:lang` of its plays and
- : normalized to ISO 639-3, ordered by the number of plays.
+ : The languages of a corpus are taken from `langUsage` in its corpus.xml or,
+ : if there is none, derived from the languages of its plays and ordered by the
+ : number of plays. They are normalized to ISO 639-3.
  :
  : The repository supports neither sets nor deleted records, and with one
  : record per corpus no flow control (resumption tokens) is needed.
@@ -243,16 +244,23 @@ declare function dpmh:temporal-coverage($corpus as element()) as xs:string? {
 };
 
 (:~
- : ISO 639-3 codes of the languages of the plays in a corpus (from
- : `TEI/@xml:lang`), the most frequent first. Unrecognized codes are skipped.
+ : ISO 639-3 codes of the languages of a corpus: those in `langUsage` of
+ : corpus.xml in document order or, without `langUsage`, the languages of the
+ : plays, the most frequent first. Unrecognized codes are skipped.
  :)
 declare function dpmh:languages($corpus as element()) as xs:string* {
-  let $codes := collection(
-    util:collection-name($corpus)
-  )/tei:TEI/@xml:lang!iso639:to-639-3(string(.))
-  for $code in distinct-values($codes)
-  order by count($codes[. eq $code]) descending, $code
-  return $code
+  let $declared := dutil:corpus-header(
+    $corpus
+  )/tei:profileDesc/tei:langUsage/tei:language/@ident!iso639:to-639-3(string(.))
+  return if (exists($declared)) then
+    distinct-values($declared)
+  else
+    let $codes := collection(
+      util:collection-name($corpus)
+    )/tei:TEI!dutil:get-play-language(.)!iso639:to-639-3(.)
+    for $code in distinct-values($codes)
+    order by count($codes[. eq $code]) descending, $code
+    return $code
 };
 
 (:~
