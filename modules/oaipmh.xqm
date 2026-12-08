@@ -28,8 +28,9 @@ xquery version "3.1";
  : the remaining metadata, which requires scanning the plays, only for the
  : records returned.
  :
- : The languages of a corpus are derived from `TEI/@xml:lang` of its plays and
- : normalized to ISO 639-3, ordered by the number of plays.
+ : The languages of a corpus are taken from `langUsage` in its corpus.xml or,
+ : if there is none, derived from the languages of its plays and ordered by the
+ : number of plays. They are normalized to ISO 639-3.
  :
  : The repository supports neither sets nor deleted records, and with one
  : record per corpus no flow control (resumption tokens) is needed.
@@ -243,16 +244,28 @@ declare function dpmh:temporal-coverage($corpus as element()) as xs:string? {
 };
 
 (:~
- : ISO 639-3 codes of the languages of the plays in a corpus (from
- : `TEI/@xml:lang`), the most frequent first. Unrecognized codes are skipped.
+ : ISO 639-3 codes of the languages of a corpus. If `langUsage` in corpus.xml
+ : declares languages, these are used in document order (the first being the
+ : primary language) and the languages of the plays are ignored. Otherwise the
+ : languages of the plays are used, the most frequent first. Unrecognized codes
+ : are skipped; if none of the `langUsage` codes is recognized, the languages
+ : of the plays are used.
  :)
 declare function dpmh:languages($corpus as element()) as xs:string* {
-  let $codes := collection(
-    util:collection-name($corpus)
-  )/tei:TEI/@xml:lang!iso639:to-639-3(string(.))
-  for $code in distinct-values($codes)
-  order by count($codes[. eq $code]) descending, $code
-  return $code
+  let $declared := dutil:corpus-header(
+    $corpus
+  )/tei:profileDesc/tei:langUsage/tei:language/@ident!iso639:to-639-3(string(.))
+  return if (exists($declared)) then
+    for $code at $i in $declared
+    where not($code = subsequence($declared, 1, $i - 1))
+    return $code
+  else
+    let $codes := collection(
+      util:collection-name($corpus)
+    )/tei:TEI!dutil:get-play-language(.)!iso639:to-639-3(.)
+    for $code in distinct-values($codes)
+    order by count($codes[. eq $code]) descending, $code
+    return $code
 };
 
 (:~

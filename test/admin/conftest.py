@@ -23,6 +23,8 @@ SCRATCH_CORPUS = "scratch"
 SCRATCH_CORPUS_XML = "scratchxml"
 SCRATCH_CORPORA = (SCRATCH_CORPUS, SCRATCH_CORPUS_XML)
 
+CORPORA_ROOT = "/db/dracor/corpora"
+
 PLAY_NAME = "minimal"
 MINIMAL_PLAY = (Path(__file__).parent / "minimal-play.xml").read_bytes()
 
@@ -99,6 +101,17 @@ def rest(api):
     if "/restxq/" not in api.base:
         pytest.skip("eXist-db REST interface unknown for this API base")
     return API(api.base.split("/restxq/")[0] + "/rest", api.auth)
+
+
+def store_corpus_xml(rest, corpus, xml):
+    """Store a corpus.xml in the database, as a webhook or archive would."""
+    response = rest.request(
+        "PUT",
+        f"{CORPORA_ROOT}/{corpus}/corpus.xml",
+        data=xml.encode(),
+        headers={"Content-Type": "application/xml"},
+    )
+    assert response.status_code == 201, response.text
 
 
 @pytest.fixture

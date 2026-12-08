@@ -10,9 +10,13 @@ from urllib.parse import urlparse
 
 import pytest
 
-from conftest import SCRATCH_CORPUS, SCRATCH_CORPUS_XML
+from conftest import (
+    CORPORA_ROOT,
+    SCRATCH_CORPUS,
+    SCRATCH_CORPUS_XML,
+    store_corpus_xml,
+)
 
-CORPORA_ROOT = "/db/dracor/corpora"
 REPO = "https://github.com/dracor-org/scratchdracor"
 
 HEADER = """<teiHeader xmlns="http://www.tei-c.org/ns/1.0">
@@ -50,17 +54,6 @@ def corpus_xml(root, name=SCRATCH_CORPUS, repo=REPO):
     )
 
 
-def store(rest, corpus, xml):
-    """Store a corpus.xml in the database, as a webhook or archive would."""
-    response = rest.request(
-        "PUT",
-        f"{CORPORA_ROOT}/{corpus}/corpus.xml",
-        data=xml.encode(),
-        headers={"Content-Type": "application/xml"},
-    )
-    assert response.status_code == 201, response.text
-
-
 def xquery(rest, query):
     """Run an XQuery with the util module imported and return the result."""
     prolog = (
@@ -75,7 +68,7 @@ def xquery(rest, query):
 @pytest.fixture
 def repo_corpus(rest, corpus):
     """The throwaway corpus with a repository."""
-    store(rest, corpus, corpus_xml("teiHeader"))
+    store_corpus_xml(rest, corpus, corpus_xml("teiHeader"))
     return corpus
 
 
@@ -84,7 +77,7 @@ def repo_corpus(rest, corpus):
 
 @pytest.mark.parametrize("root", ["teiHeader", "dracorCorpus", "teiCorpus"])
 def test_corpus_root(api, rest, play, root):
-    store(rest, SCRATCH_CORPUS, corpus_xml(root))
+    store_corpus_xml(rest, SCRATCH_CORPUS, corpus_xml(root))
     title = f"Scratch Corpus with {root} root"
 
     corpora = {c["name"]: c for c in api.get("/corpora").json()}
@@ -241,7 +234,7 @@ def test_check_corpus_update_several_repos(api, rest, corpus):
     xml = corpus_xml("teiHeader").replace(
         "<ref ", f'<idno type="repo">{REPO}</idno><ref ', 1
     )
-    store(rest, corpus, xml)
+    store_corpus_xml(rest, corpus, xml)
     assert api.get(f"/corpora/{corpus}").json()["repository"] == REPO
     assert check_update(rest, corpus_xml("teiHeader")) == ""
     message = check_update(rest, corpus_xml("teiHeader", repo="https://github.com/x/y"))
@@ -250,7 +243,7 @@ def test_check_corpus_update_several_repos(api, rest, corpus):
 
 def test_check_corpus_update_unpin_branch(rest, corpus):
     # a corpus following a branch may go back to the main branch
-    store(rest, corpus, corpus_xml("teiHeader", repo=f"{REPO}#dev"))
+    store_corpus_xml(rest, corpus, corpus_xml("teiHeader", repo=f"{REPO}#dev"))
     assert check_update(rest, corpus_xml("teiHeader")) == ""
     assert check_update(rest, corpus_xml("teiHeader", repo=f"{REPO}#dev")) == ""
     message = check_update(rest, corpus_xml("teiHeader", repo=f"{REPO}#other"))
