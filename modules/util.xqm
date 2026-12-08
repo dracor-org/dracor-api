@@ -791,6 +791,23 @@ declare function local:markdown($input as element()) as item()* {
 };
 
 (:~
+ : Return the languages declared in `langUsage` of a corpus.xml, as encoded
+ : and in document order, without duplicates.
+ :
+ : @param $corpus Root element of the corpus.xml
+ :)
+declare function dutil:get-corpus-languages(
+  $corpus as element()?
+) as xs:string* {
+  let $idents := dutil:corpus-header(
+    $corpus
+  )/tei:profileDesc/tei:langUsage/tei:language/@ident[normalize-space()]!string()
+  for $ident at $i in $idents
+  where not($ident = subsequence($idents, 1, $i - 1))
+  return $ident
+};
+
+(:~
  : Get basic information for corpus identified by $corpusname.
  :
  : @param $corpusname
@@ -822,6 +839,7 @@ declare function dutil:get-corpus-info($corpus as element()*) as map(*)* {
     return string-join($paras, "&#10;&#10;")
   ) else (
   )
+  let $languages := dutil:get-corpus-languages($corpus[1])
   let $git-file := $config:corpora-root || "/" || $name || "/git.xml"
   let $sha := doc($git-file)/git/sha/string()
 
@@ -848,6 +866,10 @@ declare function dutil:get-corpus-info($corpus as element()*) as map(*)* {
         ),
         if ($description) then
           map:entry("description", $description)
+        else (
+        ),
+        if (exists($languages)) then
+          map:entry("languages", array { $languages })
         else (
         ),
         if ($licence) then
@@ -1110,6 +1132,7 @@ declare function dutil:get-corpus-meta-data(
         $titles?sub
       else (
       ),
+    "language": dutil:get-play-language($tei),
     "numOfCoAuthors":
       if (count($authors) > 0) then
         count($authors) - 1
@@ -1720,6 +1743,7 @@ declare function dutil:get-play-info(
           map:entry("subtitleEn", $titlesEn?sub)
         else (
         ),
+        dutil:get-play-language($tei)!map:entry("language", .),
         if ($sha) then
           map:entry("commit", $sha)
         else (

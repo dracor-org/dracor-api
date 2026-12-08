@@ -554,6 +554,7 @@ function api:corpus-index($corpusname) {
                     map:entry("subtitleEn", $titlesEng?sub)
                   else (
                   ),
+                  dutil:get-play-language($tei)!map:entry("language", .),
                   map:entry("authors", array { $authors }),
                   if (count($editors) > 0) then
                     map:entry("editors", array { $editors })

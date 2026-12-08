@@ -566,6 +566,10 @@ declare function local:corpus-object($corpusname as xs:string) as map(*) {
       if ($info?description) then
         map {"description": $info?description}
       else (
+      ),
+      if (exists($info?languages)) then
+        map {"dublinCore": map {"language": $info?languages}}
+      else (
       )
     )
   )

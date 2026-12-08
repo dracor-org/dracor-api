@@ -197,6 +197,7 @@ paths:
                     "repository": "https://github.com/dracor-org/gerdracor",
                     "uri": "https://dracor.org/api/v1/corpora/ger",
                     "description": "Edited by Frank Fischer and Peer Trilcke. Features more than 750 German-language plays from the 1500s to the 1940s. For a corpus description and full credits please see the [README on GitHub](https://github.com/dracor-org/gerdracor).",
+                    "languages": ["de"],
                     "licence": "CC0",
                     "licenceUrl": "https://creativecommons.org/share-your-work/public-domain/cc0/",
                     "commit": "7a7a3147b57aed70393facd12cacd69d05f58091",
@@ -223,6 +224,7 @@ paths:
                     "repository": "https://github.com/dracor-org/rusdracor",
                     "uri": "https://dracor.org/api/v1/corpora/rus",
                     "description": "Edited by Frank Fischer and Daniil Skorinkin. Features more than 200 Russian plays from the 1740s to the 1940s. For a corpus description and full credits please see the [README on GitHub](https://github.com/dracor-org/rusdracor).",
+                    "languages": ["ru"],
                     "licence": "CC0",
                     "licenceUrl": "https://creativecommons.org/share-your-work/public-domain/cc0/",
                     "commit": "f602fad375643254837a66efeda2baa2f043ccb5",
@@ -1537,6 +1539,9 @@ paths:
                   "totalParents": 1,
                   "totalChildren": 760,
                   "collection": "https://dracor.org/api/v1/dts/collection?id=https://dracor.org/id/ger{&page,nav}",
+                  "dublinCore": {
+                    "language": ["de"]
+                  },
                   "member": [
                     {
                       "@id": "https://dracor.org/id/ger000088",
@@ -2469,6 +2474,14 @@ components:
         description:
           type: string
           x-dracor-feature: corpus_description
+        languages:
+          type: array
+          description: >-
+            Languages declared in `langUsage` of the corpus.xml, as encoded
+            (e.g. `de`), the primary language first. Missing if the corpus
+            declares none.
+          items:
+            type: string
         licence:
           type: string
           x-dracor-feature: corpus_licence
@@ -2578,6 +2591,12 @@ components:
         subtitleEn:
           type: string
           x-dracor-feature: play_subtitle_en
+        language:
+          type: string
+          description: >-
+            Language of the play: the `xml:lang` of `text/body` or its closest
+            ancestor, otherwise the first language in `langUsage`. Missing if
+            the play declares none.
         authors:
           type: array
           x-dracor-feature: contains_play_author_data
@@ -2644,6 +2663,14 @@ components:
         description:
           type: string
           x-dracor-feature: corpus_description
+        languages:
+          type: array
+          description: >-
+            Languages declared in `langUsage` of the corpus.xml, as encoded
+            (e.g. `de`), the primary language first. Missing if the corpus
+            declares none.
+          items:
+            type: string
         commit:
           type: string
         repository:
@@ -2682,6 +2709,11 @@ components:
         subtitle:
           type: [string, "null"]
           x-dracor-feature: play_subtitle
+        language:
+          type: [string, "null"]
+          description: >-
+            Language of the play: the `xml:lang` of `text/body` or its closest
+            ancestor, otherwise the first language in `langUsage`.
         wikidataId:
           type: [string, "null"]
           x-dracor-feature: play_wikidata_id
@@ -2950,6 +2982,12 @@ components:
         subtitleEn:
           type: string
           x-dracor-feature: play_subtitle_en
+        language:
+          type: string
+          description: >-
+            Language of the play: the `xml:lang` of `text/body` or its closest
+            ancestor, otherwise the first language in `langUsage`. Missing if
+            the play declares none.
         commit:
           type: string
         authors:
