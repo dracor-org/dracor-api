@@ -15,10 +15,9 @@ from urllib.parse import urlparse
 
 import pytest
 
-from conftest import PLAY_NAME
+from conftest import PLAY_NAME, store_corpus_xml
 
 DRACOR_ID = "scr000001"
-CORPORA_ROOT = "/db/dracor/corpora"
 TEI_NS = "http://www.tei-c.org/ns/1.0"
 DC_NS = "http://purl.org/dc/elements/1.1/"
 RDF_NS = "http://www.w3.org/1999/02/22-rdf-syntax-ns#"
@@ -32,6 +31,7 @@ def lang_attr(lang):
 
 def make_play(
     tei=None,
+    header=None,
     text=None,
     body=None,
     lang_usage=(),
@@ -42,7 +42,7 @@ def make_play(
     languages = "".join(f'<language ident="{ident}"/>' for ident in lang_usage)
     lang_usage_el = f"<langUsage>{languages}</langUsage>" if lang_usage else ""
     return f"""<TEI xmlns="{TEI_NS}" xml:id="{dracor_id}"{lang_attr(tei)}>
-  <teiHeader>
+  <teiHeader{lang_attr(header)}>
     <fileDesc>
       <titleStmt>
         <title>A Language Test</title>
@@ -103,8 +103,13 @@ def unit_languages(api, resource_id):
 
 
 def synced_rdf(api, play):
-    """The RDF of a play once the sync job has stored it."""
-    for _ in range(60):
+    """The RDF of a play once the sync job has stored it.
+
+    A failed sync is retried after a minute, e.g. when the metrics service is
+    slow on its first request after the stack has started, so this waits for
+    two minutes.
+    """
+    for _ in range(120):
         response = api.get(play + "/rdf")
         if (
             response.status_code == 200
@@ -112,12 +117,22 @@ def synced_rdf(api, play):
         ):
             return ET.fromstring(response.content)
         time.sleep(1)
-    pytest.fail(f"RDF of {play} not synced after 60 seconds")
+    pytest.fail(f"RDF of {play} not synced after 2 minutes")
 
 
-def store_corpus_xml(rest, corpus, lang_usage):
+def character_labels(rdf, character):
+    """The rdfs:label elements of a character in the RDF of a play."""
+    return [
+        description.find(f"{{{RDFS_NS}}}label")
+        for description in rdf.iter(f"{{{RDF_NS}}}Description")
+        if description.get(f"{{{RDF_NS}}}about", "").endswith(f"/character/{character}")
+    ]
+
+
+def corpus_xml(corpus, lang_usage):
+    """A corpus.xml with the given langUsage languages."""
     languages = "".join(f'<language ident="{ident}"/>' for ident in lang_usage)
-    xml = f"""<teiHeader xmlns="{TEI_NS}">
+    return f"""<teiHeader xmlns="{TEI_NS}">
   <fileDesc>
     <titleStmt><title>Scratch Corpus</title></titleStmt>
     <publicationStmt>
@@ -127,13 +142,6 @@ def store_corpus_xml(rest, corpus, lang_usage):
   </fileDesc>
   <profileDesc><langUsage>{languages}</langUsage></profileDesc>
 </teiHeader>"""
-    response = rest.request(
-        "PUT",
-        f"{CORPORA_ROOT}/{corpus}/corpus.xml",
-        data=xml.encode(),
-        headers={"Content-Type": "application/xml"},
-    )
-    assert response.status_code == 201, response.text
 
 
 def oai_languages(api, corpus):
@@ -222,14 +230,27 @@ def test_rdf_character_label_language(api, corpus, langs, expected):
     # character names inherit the nearest xml:lang, not the play language
     play = put_play(api, corpus, make_play(**langs))
     rdf = synced_rdf(api, play)
-    labels = [
-        description.find(f"{{{RDFS_NS}}}label")
-        for description in rdf.iter(f"{{{RDF_NS}}}Description")
-        if description.get(f"{{{RDF_NS}}}about", "").endswith("/character/alice")
-    ]
+    labels = character_labels(rdf, "alice")
     assert len(labels) == 1
     assert labels[0].text == "Alice"
     assert labels[0].get(XML_LANG) == expected
+
+
+def test_header_and_text_languages(api, corpus):
+    # as in IbsDraCor: a Norwegian header, a Dano-Norwegian text
+    play = put_play(
+        api, corpus, make_play(header="no", text="da-NO", lang_usage=["da-NO", "no"])
+    )
+    resource = dts_resource(api)
+    assert resource["dublinCore"]["language"] == ["da-NO"]
+    languages = unit_languages(api, resource["@id"])
+    assert languages["front/castList[1]"] == "da-NO"
+    assert languages["body/div[1]"] == "da-NO"
+    # the characters are listed in the header
+    rdf = synced_rdf(api, play)
+    labels = character_labels(rdf, "alice")
+    assert [label.get(XML_LANG) for label in labels] == ["no"]
+    assert oai_languages(api, corpus) == ["dan"]
 
 
 # The languages of a corpus
@@ -240,18 +261,19 @@ def test_oai_languages_from_plays(api, corpus):
     put_play(api, corpus, make_play(tei="la", dracor_id="scr000001"), "alpha")
     put_play(api, corpus, make_play(text="de", dracor_id="scr000002"), "beta")
     put_play(api, corpus, make_play(body="de", dracor_id="scr000003"), "gamma")
-    assert oai_languages(api, corpus) == ["deu", "lat"]
+    put_play(api, corpus, make_play(lang_usage=["fr"], dracor_id="scr000004"), "delta")
+    assert oai_languages(api, corpus) == ["deu", "fra", "lat"]
 
 
 def test_oai_languages_from_corpus_lang_usage(api, rest, corpus):
     # in document order, regardless of the languages of the plays
     put_play(api, corpus, make_play(tei="de"))
-    store_corpus_xml(rest, corpus, ["la", "de", "la", "en"])
+    store_corpus_xml(rest, corpus, corpus_xml(corpus, ["la", "de", "la", "en"]))
     assert oai_languages(api, corpus) == ["lat", "deu", "eng"]
 
 
 def test_oai_languages_unrecognized_lang_usage(api, rest, corpus):
     # without a recognized code in langUsage the plays are used
     put_play(api, corpus, make_play(tei="de"))
-    store_corpus_xml(rest, corpus, ["xx-invalid"])
+    store_corpus_xml(rest, corpus, corpus_xml(corpus, ["xx-invalid"]))
     assert oai_languages(api, corpus) == ["deu"]
