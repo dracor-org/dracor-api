@@ -792,7 +792,7 @@ declare function local:markdown($input as element()) as item()* {
 
 (:~
  : Return the languages declared in `langUsage` of a corpus.xml, as encoded
- : and in document order, without duplicates.
+ : (with whitespace normalized) and in document order, without duplicates.
  :
  : @param $corpus Root element of the corpus.xml
  :)
@@ -801,7 +801,7 @@ declare function dutil:get-corpus-languages(
 ) as xs:string* {
   let $idents := dutil:corpus-header(
     $corpus
-  )/tei:profileDesc/tei:langUsage/tei:language/@ident[normalize-space()]!string()
+  )/tei:profileDesc/tei:langUsage/tei:language/@ident!normalize-space()[.]
   for $ident at $i in $idents
   where not($ident = subsequence($idents, 1, $i - 1))
   return $ident

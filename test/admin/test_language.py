@@ -296,7 +296,7 @@ def test_oai_languages_unrecognized_lang_usage(api, rest, corpus):
 
 def test_corpus_languages(api, rest, corpus):
     # as encoded, in document order and without duplicates or empty values
-    store_corpus_xml(rest, corpus, corpus_xml(corpus, ["de", "la", "de", ""]))
+    store_corpus_xml(rest, corpus, corpus_xml(corpus, ["de", "la", " de ", ""]))
     corpora = {c["name"]: c for c in api.get("/corpora").json()}
     assert corpora[corpus]["languages"] == ["de", "la"]
     assert api.get(f"/corpora/{corpus}").json()["languages"] == ["de", "la"]

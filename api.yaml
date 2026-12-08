@@ -2453,6 +2453,22 @@ components:
         - plays
         - wordcount
         - updated
+    CorpusLanguages:
+      # see dutil:get-corpus-languages
+      type: array
+      description: >-
+        Languages declared in `langUsage` of the corpus.xml, as encoded (e.g.
+        `de`) and in the order of `langUsage`. Missing if the corpus declares
+        none.
+      items:
+        type: string
+    PlayLanguage:
+      # see dutil:get-play-language
+      type: string
+      description: >-
+        Language of the play: the `xml:lang` of `text/body` or its closest
+        ancestor, otherwise the first language in `langUsage`. Missing (or
+        null in the corpus metadata) if the play declares none.
     CorpusInCorpora:
       type: object
       properties:
@@ -2475,13 +2491,7 @@ components:
           type: string
           x-dracor-feature: corpus_description
         languages:
-          type: array
-          description: >-
-            Languages declared in `langUsage` of the corpus.xml, as encoded
-            (e.g. `de`), the primary language first. Missing if the corpus
-            declares none.
-          items:
-            type: string
+          $ref: '#/components/schemas/CorpusLanguages'
         licence:
           type: string
           x-dracor-feature: corpus_licence
@@ -2592,11 +2602,7 @@ components:
           type: string
           x-dracor-feature: play_subtitle_en
         language:
-          type: string
-          description: >-
-            Language of the play: the `xml:lang` of `text/body` or its closest
-            ancestor, otherwise the first language in `langUsage`. Missing if
-            the play declares none.
+          $ref: '#/components/schemas/PlayLanguage'
         authors:
           type: array
           x-dracor-feature: contains_play_author_data
@@ -2664,13 +2670,7 @@ components:
           type: string
           x-dracor-feature: corpus_description
         languages:
-          type: array
-          description: >-
-            Languages declared in `langUsage` of the corpus.xml, as encoded
-            (e.g. `de`), the primary language first. Missing if the corpus
-            declares none.
-          items:
-            type: string
+          $ref: '#/components/schemas/CorpusLanguages'
         commit:
           type: string
         repository:
@@ -2710,10 +2710,9 @@ components:
           type: [string, "null"]
           x-dracor-feature: play_subtitle
         language:
-          type: [string, "null"]
-          description: >-
-            Language of the play: the `xml:lang` of `text/body` or its closest
-            ancestor, otherwise the first language in `langUsage`.
+          anyOf:
+            - $ref: '#/components/schemas/PlayLanguage'
+            - type: "null"
         wikidataId:
           type: [string, "null"]
           x-dracor-feature: play_wikidata_id
@@ -2983,11 +2982,7 @@ components:
           type: string
           x-dracor-feature: play_subtitle_en
         language:
-          type: string
-          description: >-
-            Language of the play: the `xml:lang` of `text/body` or its closest
-            ancestor, otherwise the first language in `langUsage`. Missing if
-            the play declares none.
+          $ref: '#/components/schemas/PlayLanguage'
         commit:
           type: string
         authors:
