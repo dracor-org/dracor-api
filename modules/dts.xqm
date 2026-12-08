@@ -441,10 +441,7 @@ declare function local:citable-unit(
   $ref as xs:string,
   $parent-ref as xs:string?
 ) as map(*) {
-  let $lang := (
-    ($unit/ancestor-or-self::*/@xml:lang)[last()],
-    $unit/ancestor::tei:TEI/tei:teiHeader/tei:profileDesc/tei:langUsage/tei:language[1]/@ident
-  )[1]/string()
+  let $lang := dutil:get-language($unit)
   let $head := normalize-space($unit/tei:head[1])
   let $extensions := map:merge(
     (

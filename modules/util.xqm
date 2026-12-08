@@ -111,19 +111,31 @@ declare function dutil:get-dracor-id($tei as element(tei:TEI)) as xs:string* {
 };
 
 (:~
+ : Return the language of a node: the nearest non-empty `xml:lang` on the node
+ : or its ancestors, otherwise the first language in `langUsage` of the TEI
+ : document.
+ :
+ : @param $node Node in a TEI document
+ :)
+declare function dutil:get-language($node as node()) as xs:string? {
+  let $lang-usage :=
+  $node/ancestor-or-self::tei:TEI/tei:teiHeader/tei:profileDesc/tei:langUsage
+  return (
+    $node/ancestor-or-self::*[normalize-space(@xml:lang)][1]/@xml:lang,
+    $lang-usage/tei:language[normalize-space(@ident)][1]/@ident
+  )[1]/string()
+};
+
+(:~
  : Return the language of a play (see dracor-org/dracor-schema#209): the
- : `xml:lang` of `text/body` or its closest ancestor, otherwise the first
- : language in `langUsage`.
+ : language of `text/body` as determined by dutil:get-language().
  :
  : @param $tei TEI document
  :)
 declare function dutil:get-play-language(
   $tei as element(tei:TEI)
 ) as xs:string? {
-  (
-    $tei/tei:text/tei:body/ancestor-or-self::*[@xml:lang][1]/@xml:lang,
-    $tei/tei:teiHeader/tei:profileDesc/tei:langUsage/tei:language[1]/@ident
-  )[1]/string()
+  dutil:get-language(($tei/tei:text/tei:body, $tei)[1])
 };
 
 (:~

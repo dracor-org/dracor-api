@@ -244,16 +244,21 @@ declare function dpmh:temporal-coverage($corpus as element()) as xs:string? {
 };
 
 (:~
- : ISO 639-3 codes of the languages of a corpus: those in `langUsage` of
- : corpus.xml in document order or, without `langUsage`, the languages of the
- : plays, the most frequent first. Unrecognized codes are skipped.
+ : ISO 639-3 codes of the languages of a corpus. If `langUsage` in corpus.xml
+ : declares languages, these are used in document order (the first being the
+ : primary language) and the languages of the plays are ignored. Otherwise the
+ : languages of the plays are used, the most frequent first. Unrecognized codes
+ : are skipped; if none of the `langUsage` codes is recognized, the languages
+ : of the plays are used.
  :)
 declare function dpmh:languages($corpus as element()) as xs:string* {
   let $declared := dutil:corpus-header(
     $corpus
   )/tei:profileDesc/tei:langUsage/tei:language/@ident!iso639:to-639-3(string(.))
   return if (exists($declared)) then
-    distinct-values($declared)
+    for $code at $i in $declared
+    where not($code = subsequence($declared, 1, $i - 1))
+    return $code
   else
     let $codes := collection(
       util:collection-name($corpus)

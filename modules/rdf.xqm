@@ -373,14 +373,16 @@ declare function drdf:play-to-rdf(
         rdf:resource="http://iflastandards.info/ns/fr/frbr/frbroo/F38_Character" />
       {
         for $persName in $character/tei:persName
-        return <rdfs:label
-          xml:lang="{
-            if ($persName/@xml:lang) then
-              $persName/@xml:lang
-            else
-              dutil:get-play-language($play)
-          }"
-        >{ $persName/string() }</rdfs:label>
+        let $lang := dutil:get-language($persName)
+        return <rdfs:label>
+          {
+            if ($lang) then
+              attribute xml:lang { $lang }
+            else (
+            )
+          }
+          { $persName/string() }
+        </rdfs:label>
       }
       {
         if ($wikidata-idno) then
