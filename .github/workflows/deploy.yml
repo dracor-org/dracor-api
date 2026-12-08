@@ -4,8 +4,9 @@ name: Deploy
 # through an SSH tunnel (see deploy.sh):
 #
 # - dev: on demand
-# - staging: on push to main if the package (or its build) changed
-# - production: when a release is published (not for pre-releases)
+# - staging: on push to main if the package (or its build) changed, and when a
+#   pre-release is published
+# - production: when a release is published
 #
 # Each target is a GitHub environment providing the secrets DEPLOY_KEY and
 # EXIST_PASSWORD and the variables DEPLOY_HOST and DEPLOY_KNOWN_HOSTS (and
@@ -37,7 +38,7 @@ on:
       - deploy.sh
       - .github/workflows/deploy.yml
   release:
-    types: [released]
+    types: [prereleased, released]
   workflow_dispatch:
     inputs:
       environment:
@@ -69,10 +70,17 @@ jobs:
         id: target
         env:
           EVENT: ${{ github.event_name }}
+          PRERELEASE: ${{ github.event.release.prerelease }}
           INPUT: ${{ inputs.environment }}
         run: |
           case $EVENT in
-            release) environment=production ;;
+            release)
+              if [ "$PRERELEASE" = true ]; then
+                environment=staging
+              else
+                environment=production
+              fi
+              ;;
             push) environment=staging ;;
             *) environment=$INPUT ;;
           esac
