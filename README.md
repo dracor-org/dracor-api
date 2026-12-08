@@ -243,15 +243,15 @@ EXIST_PASSWORD=secret ./deploy.sh dracor-v1-latest.xar http://localhost:8888/exi
 The [Deploy](.github/workflows/deploy.yml) GitHub workflow does the same for the
 DraCor servers:
 
-| Environment  | Deployed when                              |
-| ------------ | ------------------------------------------ |
-| `dev`        | run manually from the Actions tab          |
-| `staging`    | pushed to `main`                           |
-| `production` | a release is published (not a pre-release) |
+| Environment  | Deployed when                                   |
+| ------------ | ----------------------------------------------- |
+| `dev`        | run manually from the Actions tab               |
+| `staging`    | pushed to `main`, or a pre-release is published |
+| `production` | a release is published                          |
 
-The deployment branch rules of the environments restrict `staging` to `main`
-and `production` to `main` and tags (which only organization admins can create),
-so a manual run can deploy other branches only to `dev`.
+The deployment branch rules of the environments restrict `staging` and
+`production` to `main` and tags (which only organization admins can create), so
+a manual run can deploy other branches only to `dev`.
 
 Everything specific to a server is configured in a
 [GitHub environment](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments)
@@ -277,8 +277,8 @@ gh secret set EXIST_PASSWORD --env staging
 gh variable set DEPLOY_HOST --env staging --body staging.dracor.org
 ```
 
-`staging` and `production` only deploy `main` (and, for `production`,
-release tags), which only org owners can push or tag without a review.
+`staging` and `production` only deploy `main` and release tags, which only org
+owners can push or tag without a review.
 
 ## Webhook
 
