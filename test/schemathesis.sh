@@ -25,7 +25,7 @@ for i in $(seq 60); do
 done
 
 SCHEMATHESIS_HOOKS="$(dirname "$0")/schemathesis_hooks.py" st \
-  --exclude-tag webhook \
+  --exclude-tag Webhook \
   --auth admin: \
   --report junit \
   --report-junit-path schemathesis-results.xml
