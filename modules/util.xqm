@@ -1011,11 +1011,8 @@ declare function dutil:get-text-classes($tei as node()) as xs:string* {
  : @return string
  :)
 declare function dutil:get-genre($text-classes as xs:string*) as xs:string? {
-  (: return the first non-libretto text class if any :)
-  if ($text-classes[1] = "Libretto") then
-    $text-classes[2]
-  else
-    $text-classes[1]
+  (: return the first non-libretto text class if any, regardless of order :)
+  $text-classes[. ne "Libretto"][1]
 };
 
 (:~
