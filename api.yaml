@@ -93,7 +93,7 @@ x-tagGroups:
   - name: Data
     tags: [General, Corpora, Plays, Texts, Networks, Characters]
   - name: Standards and integrations
-    tags: [DTS, Wikidata]
+    tags: [DTS, OAI-PMH, Wikidata]
   - name: Administration
     tags: [Admin, Webhook]
 
