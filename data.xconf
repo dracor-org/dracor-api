@@ -3,9 +3,20 @@
   <index xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:tei="http://www.tei-c.org/ns/1.0">
     <fulltext default="none" attributes="false"/>
     <lucene>
-      <!--<analyzer class="org.apache.lucene.analysis.ru.RussianAnalyzer"/>-->
+      <!--
+        The standard analyzer without stopwords: lowercased tokens, no stemming,
+        the same for all languages (the default analyzer drops English
+        stopwords, so e.g. "to be or not to be" can't be found).
+      -->
+      <analyzer class="org.apache.lucene.analysis.standard.StandardAnalyzer">
+        <param name="stopwords" type="org.apache.lucene.analysis.util.CharArraySet"/>
+      </analyzer>
+      <!--
+        stage directions within speeches are indexed as stage directions only
+      -->
       <text qname="tei:sp">
         <ignore qname="tei:speaker"/>
+        <ignore qname="tei:stage"/>
       </text>
       <text qname="tei:stage"/>
     </lucene>

@@ -1209,6 +1209,167 @@ paths:
         '404':
           description: Unknown play (or corpus)
 
+  /search:
+    get:
+      summary: Full-text search in speeches and stage directions
+      description: |
+        Search the text of speeches and stage directions of all corpora, a
+        corpus or a play. A hit is a speech or stage direction matching the
+        query, with every occurrence of the query in it as keyword in
+        context; hits are in document order. Each hit names the play and the
+        state of its corpus (`commit`) and links the CitableUnit containing
+        it in the [DTS](#tag/dts) Navigation and Document endpoints.
+
+        The query uses the
+        [Lucene query syntax](https://lucene.apache.org/core/4_10_4/queryparser/org/apache/lucene/queryparser/classic/package-summary.html#package_description):
+        `Hallodri`, a phrase `"heute ist sonntag"`, wildcards `liebe*`,
+        Boolean `liebe AND tod`, `liebe NOT tod`, proximity `"liebe tod"~5`.
+        Words are matched case-insensitively and without stemming. Speaker
+        labels and notes aren't searched; stage directions inside speeches
+        count as stage directions.
+      operationId: search
+      tags: [public]
+      parameters:
+        - $ref: '#/components/parameters/searchQ'
+        - $ref: '#/components/parameters/searchCorpus'
+        - $ref: '#/components/parameters/searchPlay'
+        - $ref: '#/components/parameters/searchType'
+        - $ref: '#/components/parameters/searchSex'
+        - $ref: '#/components/parameters/searchAuthor'
+        - $ref: '#/components/parameters/searchTitle'
+        - $ref: '#/components/parameters/searchYearFrom'
+        - $ref: '#/components/parameters/searchYearTo'
+        - $ref: '#/components/parameters/searchSpeaker'
+        - name: limit
+          in: query
+          required: false
+          description: Number of hits to return
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: offset
+          in: query
+          required: false
+          description: Number of hits to skip
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        '200':
+          description: Hits of the query
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchResult'
+        '400':
+          description: Missing or invalid parameter, or invalid query
+        '404':
+          description: Unknown corpus or play
+
+  /search/facets:
+    get:
+      summary: Number of hits of a full-text search by corpus, play, author, …
+      description: |
+        Count the hits of a [full-text search](#tag/public/GET/search) by
+        corpus, play, author, normalized year or decade, type (speech or
+        stage direction), sex of the speakers or speaker.
+
+        For corpus, play, author, year and decade each value has the number
+        of words in the speeches and stage directions (as filtered by `type`)
+        of all plays in scope with that value, for relative frequencies.
+        Years and decades are all returned, in order, also without hits;
+        the other values by number of hits, most first. A hit of a play with
+        several authors counts for each author, a hit of a speech by several
+        speakers for each speaker.
+      operationId: search-facets
+      tags: [public]
+      parameters:
+        - $ref: '#/components/parameters/searchQ'
+        - $ref: '#/components/parameters/searchCorpus'
+        - $ref: '#/components/parameters/searchPlay'
+        - $ref: '#/components/parameters/searchType'
+        - $ref: '#/components/parameters/searchSex'
+        - $ref: '#/components/parameters/searchAuthor'
+        - $ref: '#/components/parameters/searchTitle'
+        - $ref: '#/components/parameters/searchYearFrom'
+        - $ref: '#/components/parameters/searchYearTo'
+        - $ref: '#/components/parameters/searchSpeaker'
+        - name: facet
+          in: query
+          required: true
+          description: What to count the hits by
+          schema:
+            type: string
+            enum: [corpus, play, author, year, decade, type, sex, speaker]
+        - name: limit
+          in: query
+          required: false
+          description: Number of values to return (years and decades all are)
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000
+            default: 100
+      responses:
+        '200':
+          description: Number of hits by the facet
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchFacets'
+        '400':
+          description: Missing or invalid parameter, or invalid query
+        '404':
+          description: Unknown corpus or play
+
+  /search/collocations:
+    get:
+      summary: Words occurring near the words of a full-text search
+      description: |
+        Return the words occurring within `window` words of the words of a
+        [full-text search](#tag/public/GET/search) query more often than
+        expected, by log-likelihood. To keep the response quick, the words
+        near the query are taken from an even sample of at most 300 hits
+        and compared with an even sample of 600 speeches and stage
+        directions of the plays in scope. Words occurring fewer than three
+        times near the query are left out.
+      operationId: search-collocations
+      tags: [public]
+      parameters:
+        - $ref: '#/components/parameters/searchQ'
+        - $ref: '#/components/parameters/searchCorpus'
+        - $ref: '#/components/parameters/searchPlay'
+        - $ref: '#/components/parameters/searchType'
+        - $ref: '#/components/parameters/searchSex'
+        - $ref: '#/components/parameters/searchAuthor'
+        - $ref: '#/components/parameters/searchTitle'
+        - $ref: '#/components/parameters/searchYearFrom'
+        - $ref: '#/components/parameters/searchYearTo'
+        - $ref: '#/components/parameters/searchSpeaker'
+        - name: window
+          in: query
+          required: false
+          description: Number of words on either side of the words of the query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 10
+            default: 5
+      responses:
+        '200':
+          description: Collocates of the query
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchCollocations'
+        '400':
+          description: Missing or invalid parameter, or invalid query
+        '404':
+          description: Unknown corpus or play
+
   /id/{id}:
     get:
       summary: Resolve DraCor play ID
@@ -1980,6 +2141,83 @@ paths:
 
 components:
   parameters:
+    searchQ:
+      name: q
+      in: query
+      required: true
+      description: Query in Lucene syntax
+      schema:
+        type: string
+        examples: [Hallodri, '"to be or not to be"', 'liebe*']
+    searchCorpus:
+      name: corpus
+      in: query
+      required: false
+      description: Name of the corpus to search
+      schema:
+        type: string
+    searchPlay:
+      name: play
+      in: query
+      required: false
+      description: Play to search, its name (with `corpus`) or its DraCor ID
+      schema:
+        type: string
+    searchType:
+      name: type
+      in: query
+      required: false
+      description: Search speeches (`sp`) or stage directions (`stage`) only
+      schema:
+        type: string
+        enum: [sp, stage]
+    searchSex:
+      name: sex
+      in: query
+      required: false
+      description: |
+        Search only speeches of speakers of this sex and the stage
+        directions inside them
+      schema:
+        type: string
+        enum: [FEMALE, MALE, UNKNOWN]
+    searchAuthor:
+      name: author
+      in: query
+      required: false
+      description: Search only plays by an author whose name contains this
+      schema:
+        type: string
+    searchTitle:
+      name: title
+      in: query
+      required: false
+      description: Search only plays whose title contains this
+      schema:
+        type: string
+    searchYearFrom:
+      name: yearFrom
+      in: query
+      required: false
+      description: Search only plays with this normalized year or later
+      schema:
+        type: integer
+    searchYearTo:
+      name: yearTo
+      in: query
+      required: false
+      description: Search only plays with this normalized year or earlier
+      schema:
+        type: integer
+    searchSpeaker:
+      name: speaker
+      in: query
+      required: false
+      description: |
+        Search only speeches of a speaker with this ID or whose name
+        contains this, and the stage directions inside them
+      schema:
+        type: string
     corpusname:
       name: corpusname
       in: path
@@ -3327,6 +3565,269 @@ components:
         - authors
         - characterId
         - characterName
+    SearchResult:
+      # see search:search
+      type: object
+      properties:
+        query:
+          type: object
+          description: The parameters of the search
+          properties:
+            q:
+              type: string
+            corpus:
+              type: string
+            play:
+              type: string
+            type:
+              type: string
+            sex:
+              type: string
+            author:
+              type: string
+            title:
+              type: string
+            yearFrom:
+              type: integer
+            yearTo:
+              type: integer
+            speaker:
+              type: string
+          required: [q]
+        totalHits:
+          type: integer
+          description: Number of speeches and stage directions with hits
+        plays:
+          type: integer
+          description: Number of plays with hits
+        authors:
+          type: integer
+          description: Number of authors of plays with hits
+        offset:
+          type: integer
+        limit:
+          type: integer
+        corpora:
+          type: array
+          description: State of the corpora with hits
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+              uri:
+                type: string
+                format: uri
+              commit:
+                type: string
+              licence:
+                type: string
+              licenceUrl:
+                type: string
+                format: uri
+            required: [name, uri]
+        hits:
+          type: array
+          items:
+            $ref: '#/components/schemas/SearchHit'
+      required:
+        - query
+        - totalHits
+        - plays
+        - authors
+        - offset
+        - limit
+        - corpora
+        - hits
+    SearchHit:
+      # see local:page in search.xqm
+      type: object
+      properties:
+        corpus:
+          type: string
+        play:
+          type: string
+          description: Name of the play
+        id:
+          type: string
+          description: DraCor ID of the play
+        uri:
+          type: string
+          format: uri
+        title:
+          type: string
+        authors:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+              wikidataId:
+                type: string
+            required: [name]
+        yearNormalized:
+          type: integer
+        commit:
+          type: string
+          description: Commit of the corpus repository the play was loaded from
+        licence:
+          type: string
+        licenceUrl:
+          type: string
+          format: uri
+        type:
+          type: string
+          enum: [sp, stage]
+        ref:
+          type: string
+          description: Identifier of the DTS CitableUnit containing the hit
+          examples: ['body/div[2]/div[1]/sp[3]']
+        citeType:
+          type: string
+        segments:
+          type: array
+          description: The divisions (acts, scenes) containing the hit
+          items:
+            type: object
+            properties:
+              type:
+                type: string
+              head:
+                type: string
+            required: [type]
+        speakers:
+          type: array
+          description: |
+            Speakers of the speech, also for stage directions inside a speech
+            (missing for other stage directions)
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              sex:
+                type: string
+        navigation:
+          type: string
+          format: uri
+          description: DTS Navigation URL of the CitableUnit
+        document:
+          type: string
+          format: uri
+          description: DTS Document URL of the CitableUnit
+        kwic:
+          type: array
+          description: The occurrences in the unit, each with its context
+          items:
+            type: object
+            properties:
+              left:
+                type: string
+              match:
+                type: string
+              right:
+                type: string
+            required: [left, match, right]
+      required:
+        - corpus
+        - play
+        - id
+        - uri
+        - title
+        - authors
+        - type
+        - ref
+        - citeType
+        - segments
+        - navigation
+        - document
+        - kwic
+    SearchFacets:
+      # see search:facets
+      type: object
+      properties:
+        query:
+          $ref: '#/components/schemas/SearchResult/properties/query'
+        facet:
+          type: string
+        totalHits:
+          type: integer
+          description: Number of speeches and stage directions with hits
+        values:
+          type: array
+          items:
+            type: object
+            properties:
+              value:
+                type: string
+                description: |
+                  Value to filter the search by: corpus name, play name (in
+                  `play`, with `corpus`), author name, year, first year of
+                  the decade, `sp` or `stage`, sex (empty if not given) or
+                  speaker ID (with `corpus` and `play`)
+              label:
+                type: string
+              hits:
+                type: integer
+              words:
+                type: integer
+                description: |
+                  Number of words in the plays in scope with this value
+                  (corpus, play, author, year, decade)
+              corpus:
+                type: string
+              play:
+                type: string
+                description: Name of the play (play, speaker)
+              id:
+                type: string
+                description: DraCor ID of the play (speaker)
+              title:
+                type: string
+                description: Title of the play (speaker)
+              authors:
+                type: array
+                items:
+                  type: string
+              yearNormalized:
+                type: [integer, 'null']
+              sex:
+                type: string
+                description: Sex of the speaker
+            required: [value, label, hits]
+      required: [query, facet, totalHits, values]
+    SearchCollocations:
+      # see search:collocations
+      type: object
+      properties:
+        query:
+          $ref: '#/components/schemas/SearchResult/properties/query'
+        totalHits:
+          type: integer
+          description: Number of speeches and stage directions with hits
+        sampledHits:
+          type: integer
+          description: Number of hits the collocates are taken from
+        window:
+          type: integer
+        collocates:
+          type: array
+          items:
+            type: object
+            properties:
+              word:
+                type: string
+              count:
+                type: integer
+                description: Occurrences within the window in the sampled hits
+              score:
+                type: number
+                description: Log-likelihood
+            required: [word, count, score]
+      required: [query, totalHits, sampledHits, window, collocates]
     DtsEntrypoint:
       # see ddts:entry-point
       type: object
