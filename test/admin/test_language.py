@@ -5,8 +5,8 @@ dracor-org/dracor-schema#209).
 The language of a play is the `xml:lang` of `text/body` or its closest
 ancestor, otherwise the first language in `langUsage` of the play. Other
 elements inherit the nearest `xml:lang` with the same fallback. The languages
-of a corpus in OAI-PMH are those in `langUsage` of its corpus.xml or, without
-them, the languages of its plays.
+of a corpus are those in `langUsage` of its corpus.xml. In OAI-PMH, where they
+are normalized to ISO 639-3, the languages of its plays are used without them.
 """
 
 import time
@@ -82,10 +82,15 @@ def put_play(api, corpus, tei, name=PLAY_NAME):
     return f"/corpora/{corpus}/plays/{name}"
 
 
+def dts_corpus(api):
+    """The DTS collection object of the throwaway corpus."""
+    corpora = api.get("/dts/collection").json()["member"]
+    return next(m for m in corpora if m["title"] == "Scratch Corpus")
+
+
 def dts_resource(api):
     """The DTS resource object of the play in the throwaway corpus."""
-    corpora = api.get("/dts/collection").json()["member"]
-    corpus_id = next(m["@id"] for m in corpora if m["title"] == "Scratch Corpus")
+    corpus_id = dts_corpus(api)["@id"]
     collection = api.get("/dts/collection", params={"id": corpus_id})
     assert collection.status_code == 200, collection.text
     return collection.json()["member"][0]
@@ -178,6 +183,16 @@ def test_dts_play_language(api, corpus, langs, expected):
     put_play(api, corpus, make_play(**langs))
     dublin_core = dts_resource(api)["dublinCore"]
     assert dublin_core.get("language") == ([expected] if expected else None)
+
+
+@pytest.mark.parametrize("langs,expected", PLAYS.values(), ids=PLAYS.keys())
+def test_play_language(api, corpus, langs, expected):
+    play = put_play(api, corpus, make_play(**langs))
+    assert api.get(play).json().get("language") == expected
+    listed = api.get(f"/corpora/{corpus}").json()["plays"][0]
+    assert listed.get("language") == expected
+    metadata = api.get(f"/corpora/{corpus}/metadata").json()[0]
+    assert metadata.get("language") == expected
 
 
 @pytest.mark.parametrize(
@@ -277,3 +292,21 @@ def test_oai_languages_unrecognized_lang_usage(api, rest, corpus):
     put_play(api, corpus, make_play(tei="de"))
     store_corpus_xml(rest, corpus, corpus_xml(corpus, ["xx-invalid"]))
     assert oai_languages(api, corpus) == ["deu"]
+
+
+def test_corpus_languages(api, rest, corpus):
+    # as encoded, in document order and without duplicates or empty values
+    store_corpus_xml(rest, corpus, corpus_xml(corpus, ["de", "la", " de ", ""]))
+    corpora = {c["name"]: c for c in api.get("/corpora").json()}
+    assert corpora[corpus]["languages"] == ["de", "la"]
+    assert api.get(f"/corpora/{corpus}").json()["languages"] == ["de", "la"]
+    assert dts_corpus(api)["dublinCore"] == {"language": ["de", "la"]}
+
+
+def test_corpus_without_languages(api, corpus):
+    # the languages of the plays are not used
+    put_play(api, corpus, make_play(tei="de"))
+    corpora = {c["name"]: c for c in api.get("/corpora").json()}
+    assert "languages" not in corpora[corpus]
+    assert "languages" not in api.get(f"/corpora/{corpus}").json()
+    assert "dublinCore" not in dts_corpus(api)

@@ -179,7 +179,8 @@ declare function dpmh:record-info($header as map(*)) as map(*) {
   let $corpus := $header?corpus
   return map:merge(
     (
-      dutil:get-corpus-info($corpus),
+      (: the API reports the languages as encoded, OAI-PMH in ISO 639-3 :)
+      map:remove(dutil:get-corpus-info($corpus), "languages"),
       $header,
       map:entry("languages", dpmh:languages($corpus)),
       map:entry("description-lang", dpmh:description-lang($corpus)),
@@ -245,16 +246,13 @@ declare function dpmh:temporal-coverage($corpus as element()) as xs:string? {
 
 (:~
  : ISO 639-3 codes of the languages of a corpus. If `langUsage` in corpus.xml
- : declares languages, these are used in document order (the first being the
- : primary language) and the languages of the plays are ignored. Otherwise the
- : languages of the plays are used, the most frequent first. Unrecognized codes
- : are skipped; if none of the `langUsage` codes is recognized, the languages
- : of the plays are used.
+ : declares languages, these are used in document order and the languages of
+ : the plays are ignored. Otherwise the languages of the plays are used, the
+ : most frequent first. Unrecognized codes are skipped; if none of the
+ : `langUsage` codes is recognized, the languages of the plays are used.
  :)
 declare function dpmh:languages($corpus as element()) as xs:string* {
-  let $declared := dutil:corpus-header(
-    $corpus
-  )/tei:profileDesc/tei:langUsage/tei:language/@ident!iso639:to-639-3(string(.))
+  let $declared := dutil:get-corpus-languages($corpus)!iso639:to-639-3(.)
   return if (exists($declared)) then
     for $code at $i in $declared
     where not($code = subsequence($declared, 1, $i - 1))
