@@ -1,0 +1,30 @@
+name: Notify pydracor-base
+
+# Tells pydracor-base about a release, so that its Regenerate workflow builds
+# the Python client from the api.yaml of the release tag and opens a pull
+# request (see dracor-org/pydracor-base, .github/workflows/regenerate.yml).
+#
+# Requires the secret PYDRACOR_BASE_DISPATCH_TOKEN: a GitHub App token or
+# fine-grained PAT with Contents: write on dracor-org/pydracor-base.
+
+on:
+  release:
+    types: [prereleased, released]
+
+permissions:
+  contents: read
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send repository_dispatch to pydracor-base
+        env:
+          GH_TOKEN: ${{ secrets.PYDRACOR_BASE_DISPATCH_TOKEN }}
+          TAG: ${{ github.event.release.tag_name }}
+          PRERELEASE: ${{ github.event.release.prerelease }}
+        run: |
+          gh api repos/dracor-org/pydracor-base/dispatches \
+            -f event_type=dracor-api-release \
+            -f "client_payload[tag]=$TAG" \
+            -F "client_payload[prerelease]=$PRERELEASE"
