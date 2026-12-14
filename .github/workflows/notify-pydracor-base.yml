@@ -4,8 +4,16 @@ name: Notify pydracor-base
 # the Python client from the api.yaml of the release tag and opens a pull
 # request (see dracor-org/pydracor-base, .github/workflows/regenerate.yml).
 #
-# Requires the secret PYDRACOR_BASE_DISPATCH_TOKEN: a GitHub App token or
-# fine-grained PAT with Contents: write on dracor-org/pydracor-base.
+# The repository_dispatch is sent with a token of the GitHub App
+# "dracor-org pydracor-base dispatch", which is installed on
+# dracor-org/pydracor-base only and has the permission Contents: read and
+# write (required for repository_dispatch). The App's client ID and private
+# key are the variable PYDRACOR_BASE_APP_CLIENT_ID and the secret
+# PYDRACOR_BASE_APP_PRIVATE_KEY of the environment pydracor-base-dispatch,
+# which only tags can use, so only release runs get the key.
+#
+# To rotate the key: generate a new private key in the App's settings,
+# replace the secret, then delete the old key there.
 
 on:
   release:
@@ -17,10 +25,21 @@ permissions:
 jobs:
   notify:
     runs-on: ubuntu-latest
+    environment: pydracor-base-dispatch
     steps:
+      - name: Create App token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.PYDRACOR_BASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.PYDRACOR_BASE_APP_PRIVATE_KEY }}
+          owner: dracor-org
+          repositories: pydracor-base
+          permission-contents: write
+
       - name: Send repository_dispatch to pydracor-base
         env:
-          GH_TOKEN: ${{ secrets.PYDRACOR_BASE_DISPATCH_TOKEN }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
           TAG: ${{ github.event.release.tag_name }}
           PRERELEASE: ${{ github.event.release.prerelease }}
         run: |
