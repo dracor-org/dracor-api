@@ -116,6 +116,29 @@ def test_corpus_root(api, rest, play, root):
     assert response.status_code == 200, response.text
 
 
+def test_corpus_with_several_licences(api, rest, play):
+    # licence and licenceUrl are strings taken from the first licence, as in
+    # the corpus.xml of GreekDraCor
+    licences = """<availability>
+        <licence target="https://creativecommons.org/licenses/by-sa/4.0/">
+          <p>Most plays are licensed under CC BY-SA 4.0.</p>
+        </licence>
+        <licence target="https://creativecommons.org/licenses/by-sa/3.0/">
+          <p>One play is licensed under CC BY-SA 3.0.</p>
+        </licence>
+      </availability>
+    </publicationStmt>"""
+    xml = corpus_xml("teiHeader").replace("</publicationStmt>", licences, 1)
+    store_corpus_xml(rest, SCRATCH_CORPUS, xml)
+
+    corpora = {c["name"]: c for c in api.get("/corpora").json()}
+    corpus = api.get(f"/corpora/{SCRATCH_CORPUS}")
+    assert corpus.status_code == 200, corpus.text
+    for info in corpora[SCRATCH_CORPUS], corpus.json():
+        assert info["licence"] == "Most plays are licensed under CC BY-SA 4.0."
+        assert info["licenceUrl"] == "https://creativecommons.org/licenses/by-sa/4.0/"
+
+
 @pytest.mark.parametrize("root", ["teiHeader", "dracorCorpus", "teiCorpus"])
 def test_create_corpus_from_xml_root(api, rest, root):
     try:

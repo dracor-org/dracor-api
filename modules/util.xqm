@@ -876,8 +876,9 @@ declare function dutil:get-corpus-info($corpus as element()*) as map(*)* {
           map:entry("licence", normalize-space($licence[1]))
         else (
         ),
-        if ($licence/@target) then
-          map:entry("licenceUrl", $licence/@target/string())
+        (: like licence, the URL of the first licence only :)
+        if ($licence[1]/@target) then
+          map:entry("licenceUrl", $licence[1]/@target/string())
         else (
         )
       )
