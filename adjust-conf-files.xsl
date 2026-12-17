@@ -15,6 +15,8 @@
     <xsl:param name="env"/>
     <xsl:param name="context_path"/>
     <xsl:param name="default_app_path"/>
+    <xsl:param name="xquery_submission"/>
+    <xsl:param name="xupdate_submission"/>
 
     <!-- needed servlets -->
     <!-- wird das ResourceServlet wirklich benötigt? Ja, für Dashboard etc-->
@@ -153,6 +155,36 @@
             </xsl:element>
             <xsl:element name="param-value" namespace="http://xmlns.jcp.org/xml/ns/javaee">
                 <xsl:text>true</xsl:text>
+            </xsl:element>
+        </xsl:copy>
+    </xsl:template>
+
+    <!--
+        who may submit XQuery and XUpdate to the REST interface
+        (disabled, enabled or authenticated). NB: with 'authenticated',
+        eXist 6.4.x refuses the admin user as well (RESTServer compares the
+        user ID with GUEST_GROUP_ID), so use another dba user; fixed in 7.0.
+    -->
+    <xsl:template match="webapp:init-param[
+            parent::webapp:servlet/webapp:servlet-name = 'EXistServlet'
+            and webapp:param-name = 'xquery-submission'
+            and $xquery_submission]">
+        <xsl:copy>
+            <xsl:apply-templates select="webapp:param-name"/>
+            <xsl:element name="param-value" namespace="http://xmlns.jcp.org/xml/ns/javaee">
+                <xsl:value-of select="$xquery_submission"/>
+            </xsl:element>
+        </xsl:copy>
+    </xsl:template>
+
+    <xsl:template match="webapp:init-param[
+            parent::webapp:servlet/webapp:servlet-name = 'EXistServlet'
+            and webapp:param-name = 'xupdate-submission'
+            and $xupdate_submission]">
+        <xsl:copy>
+            <xsl:apply-templates select="webapp:param-name"/>
+            <xsl:element name="param-value" namespace="http://xmlns.jcp.org/xml/ns/javaee">
+                <xsl:value-of select="$xupdate_submission"/>
             </xsl:element>
         </xsl:copy>
     </xsl:template>

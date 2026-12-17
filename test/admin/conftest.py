@@ -75,7 +75,7 @@ class API:
 
 @pytest.fixture(scope="session")
 def api(request):
-    auth = (os.environ.get("EXIST_USER", "admin"), os.environ.get("EXIST_PASSWORD", ""))
+    auth = (os.environ.get("EXIST_USER", "deploy"), os.environ.get("EXIST_PASSWORD", ""))
     api = API(request.config.getoption("--api-base"), auth)
     try:
         api.get("").raise_for_status()

@@ -1,6 +1,17 @@
 #!/bin/bash
 
-SAXON="java ${JAVA_OPTIONS} -jar ${SAXON_JAR} env=${EXIST_ENV} context_path=${EXIST_CONTEXT_PATH} default_app_path=${EXIST_DEFAULT_APP_PATH} -xsl:${EXIST_HOME}/adjust-conf-files.xsl"
+SAXON="java ${JAVA_OPTIONS} -jar ${SAXON_JAR} env=${EXIST_ENV} context_path=${EXIST_CONTEXT_PATH} default_app_path=${EXIST_DEFAULT_APP_PATH} xquery_submission=${EXIST_XQUERY_SUBMISSION} xupdate_submission=${EXIST_XUPDATE_SUBMISSION} -xsl:${EXIST_HOME}/adjust-conf-files.xsl"
+
+# who may submit XQuery and XUpdate to the REST interface
+for setting in EXIST_XQUERY_SUBMISSION EXIST_XUPDATE_SUBMISSION; do
+  case ${!setting} in
+    ''|disabled|enabled|authenticated) ;;
+    *)
+      echo "${setting} must be disabled, enabled or authenticated, not '${!setting}'" >&2
+      exit 1
+      ;;
+  esac
+done
 
 function adjust_config_files {
   ${SAXON} -s:${EXIST_HOME}/orig/conf.xml -o:${EXIST_HOME}/etc/conf.xml
@@ -10,8 +21,33 @@ function adjust_config_files {
   ${SAXON} -s:${EXIST_HOME}/orig/jetty.xml -o:${EXIST_HOME}/etc/jetty/jetty.xml
 }
 
+# creates the deploy user (EXIST_DEPLOY_USER) if configured, then sets the
+# admin password. With xquery-submission=authenticated, eXist 6.4.x refuses
+# XQuery from admin, so deploy.sh needs another dba user (fixed in eXist 7.0).
 function set_passwd {
+  local adduser=""
+  if [[ ${EXIST_DEPLOY_USER} ]]
+  then
+    local deploy_secret
+    if [[ ${EXIST_DEPLOY_PASSWORD} ]]
+    then
+      deploy_secret=${EXIST_DEPLOY_PASSWORD}
+    elif [[ -n ${EXIST_DEPLOY_PASSWORD+x} ]] && [[ ${EXIST_ENV} == "development" ]]
+    then
+      echo "setting empty password for deploy user ${EXIST_DEPLOY_USER}"
+      deploy_secret=""
+    else
+      deploy_secret=`pwgen 24 -csn`
+      echo "setting password of deploy user ${EXIST_DEPLOY_USER} to ${deploy_secret}"
+    fi
+    adduser="adduser ${EXIST_DEPLOY_USER}
+${deploy_secret}
+${deploy_secret}
+dba"
+  fi
+
   ${EXIST_HOME}/bin/client.sh -l -s -u admin -P "" << EOF
+${adduser}
 passwd admin
 $1
 $1

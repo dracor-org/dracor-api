@@ -18,6 +18,10 @@ services:
       # sync derived data soon after loading, so the tests needn't wait long
       - DRACOR_SYNC_DELAY=5
       - EXIST_PASSWORD=
+      # dba user for deploy.sh and the admin tests, as eXist 6.4 refuses REST
+      # queries from admin
+      - EXIST_DEPLOY_USER=deploy
+      - EXIST_DEPLOY_PASSWORD=
     ports:
       - ${DRACOR_BIND_ADDR:-127.0.0.1}:8081:8080
   frontend:

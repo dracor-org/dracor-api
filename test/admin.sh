@@ -9,8 +9,10 @@
 #   test/admin.sh [API_BASE] [PYTEST_ARGS...]
 #
 # API_BASE defaults to the test stack (http://localhost:8081/exist/restxq/v1).
-# The credentials are taken from EXIST_USER (default: admin) and
-# EXIST_PASSWORD (default: empty).
+# The credentials are taken from EXIST_USER (default: deploy, the dba user of
+# the test stack) and EXIST_PASSWORD (default: empty). Some tests send XQuery
+# to eXist's REST interface, which the image refuses from admin (see
+# EXIST_XQUERY_SUBMISSION in the README).
 
 API_BASE=http://localhost:8081/exist/restxq/v1
 if [ $# -gt 0 ] && [ "${1#-}" = "$1" ]; then

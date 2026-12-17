@@ -91,6 +91,24 @@ changed variables are not applied either. To apply them, or to upgrade the API
 in an existing database, install the package with `deploy.sh` (see
 [Deployment](#deployment)).
 
+The following variables configure eXist DB itself. The two submission settings
+are applied on every start of the container.
+
+| Variable                   | Default         | Description                                                                        |
+| -------------------------- | --------------- | ---------------------------------------------------------------------------------- |
+| `EXIST_XQUERY_SUBMISSION`  | `authenticated` | who may send XQuery to the REST interface (`disabled`, `enabled`, `authenticated`) |
+| `EXIST_XUPDATE_SUBMISSION` | `disabled`      | the same for XUpdate                                                               |
+| `EXIST_DEPLOY_USER`        | not set         | name of a dba user to create, e.g. for `deploy.sh`                                 |
+| `EXIST_DEPLOY_PASSWORD`    | generated       | its password; empty only if set explicitly and `EXIST_ENV` is `development`        |
+
+The DraCor API itself doesn't use the REST interface, only `deploy.sh` and the
+admin tests do. With `authenticated`, eXist DB 6.4 refuses XQuery from the
+`admin` user as well (fixed in eXist DB 7.0), so use another dba user for them.
+The image creates `EXIST_DEPLOY_USER` along with the admin password, i.e. only
+on the first start with an empty data volume; a generated password is printed
+to the console. The compose setups name it `deploy`, with an empty password in
+the development and test setups.
+
 ### Load Data
 
 To load corpus data into the database use the DraCor API calls. First [add a
@@ -237,10 +255,12 @@ and `zip`.
 
 The `deploy.sh` script installs a XAR package into a running eXist DB using its
 REST interface, replacing any installed version of `dracor-api`. The corpus data
-remains untouched. To deploy to a local instance:
+remains untouched. To deploy to a local instance of the development or test
+setup, use their deploy user (see
+[Configuration of the Docker image](#configuration-of-the-docker-image)):
 
 ```sh
-EXIST_PASSWORD= ./deploy.sh dracor-v1-latest.xar
+EXIST_USER=deploy EXIST_PASSWORD= ./deploy.sh dracor-v1-latest.xar
 ```
 
 For a remote server open an SSH tunnel to its eXist port first and pass the
