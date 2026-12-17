@@ -22,6 +22,7 @@ EXIST_PASSWORD= ./deploy.sh dracor-v1-latest.xar [http://localhost:8080/exist]  
 docker compose up                    # Start full stack (API, frontend, metrics, Fuseki)
 EXIST_PASSWORD=mysecret docker compose up   # With explicit admin password
 EXIST_PASSWORD= docker compose up    # Empty password for local dev
+DRACOR_BIND_ADDR=0.0.0.0 docker compose up   # Publish ports on all interfaces (default: 127.0.0.1)
 ```
 
 API available at `http://localhost:8088/api/v1/`. eXist-db dashboard at `http://localhost:8080/`.

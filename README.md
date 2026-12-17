@@ -52,6 +52,17 @@ The docker-compose setup also includes a
 the local eXist instance. It can be accessed by opening http://localhost:8088/
 in a browser.
 
+The compose setups publish their ports on `127.0.0.1` only. To reach them from
+other machines, e.g. when Docker runs on a remote host or in a VM, set
+`DRACOR_BIND_ADDR` to the address to publish on:
+
+```sh
+DRACOR_BIND_ADDR=0.0.0.0 docker compose up
+```
+
+A client that resolves `localhost` to the IPv6 address `::1` and doesn't fall
+back to IPv4 can't connect; use `127.0.0.1` instead of `localhost` with it.
+
 ### Configuration of the Docker image
 
 When running the `dracor/api` image without the compose files of this
