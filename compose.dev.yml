@@ -17,7 +17,7 @@ services:
       # set an empty password
       - EXIST_PASSWORD=
     ports:
-      - 8080:8080
+      - 127.0.0.1:8080:8080
     # volumes:
     #   - existdata:/opt/exist/data
     depends_on:
@@ -28,13 +28,13 @@ services:
     environment:
       - ADMIN_PASSWORD=qwerty
     ports:
-      - 3030:3030
+      - 127.0.0.1:3030:3030
     volumes:
       - fusekidata:/fuseki
   metrics:
     build: https://github.com/dracor-org/dracor-metrics.git#main
     ports:
-      - 8030:8030
+      - 127.0.0.1:8030:8030
   frontend:
     build: https://github.com/dracor-org/dracor-frontend.git#main
     environment:
@@ -42,7 +42,7 @@ services:
       DRACOR_API_HOST: http://api:8080
       DRACOR_API_PREFIX: /exist/restxq/v1
     ports:
-      - 8088:8080
+      - 127.0.0.1:8088:8080
     depends_on:
       - api
 volumes:
