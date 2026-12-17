@@ -109,6 +109,21 @@ on the first start with an empty data volume; a generated password is printed
 to the console. The compose setups name it `deploy`, with an empty password in
 the development and test setups.
 
+Up to version 1.5.0-rc.3 the image allowed anyone to send XQuery and XUpdate
+to the REST interface. To keep that behaviour, set `EXIST_XQUERY_SUBMISSION`
+and `EXIST_XUPDATE_SUBMISSION` to `enabled`.
+
+An existing data volume has no deploy user, as the image creates it only on
+the first start. To add one, start the container once with
+`EXIST_XQUERY_SUBMISSION=enabled` and create a dba user as admin:
+
+```sh
+curl -G -u admin:secret 'http://localhost:8080/exist/rest/db?_wrap=no' \
+  --data-urlencode '_query=sm:create-account("deploy", "password", "dba")'
+```
+
+Then restart the container without `EXIST_XQUERY_SUBMISSION`.
+
 ### Load Data
 
 To load corpus data into the database use the DraCor API calls. First [add a

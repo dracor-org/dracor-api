@@ -5,7 +5,7 @@ SAXON="java ${JAVA_OPTIONS} -jar ${SAXON_JAR} env=${EXIST_ENV} context_path=${EX
 # who may submit XQuery and XUpdate to the REST interface
 for setting in EXIST_XQUERY_SUBMISSION EXIST_XUPDATE_SUBMISSION; do
   case ${!setting} in
-    ''|disabled|enabled|authenticated) ;;
+    disabled|enabled|authenticated) ;;
     *)
       echo "${setting} must be disabled, enabled or authenticated, not '${!setting}'" >&2
       exit 1
