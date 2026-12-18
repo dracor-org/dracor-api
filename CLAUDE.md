@@ -13,7 +13,7 @@ DraCor API is an [eXist-db](http://exist-db.org/) application providing a REST A
 ```sh
 ./build.sh          # Build XAR (EXPath package) into build/ for deployment to eXist-db
 ./build.sh clean    # Clean build artifacts
-EXIST_PASSWORD= ./deploy.sh dracor-v1-latest.xar [http://localhost:8080/exist]   # Install XAR via eXist REST
+EXIST_USER=deploy EXIST_PASSWORD= ./deploy.sh dracor-v1-latest.xar [http://localhost:8080/exist]   # Install XAR via eXist REST
 ```
 
 ### Development (Docker)
@@ -158,6 +158,7 @@ These variables are read by `post-install.xq` (runs as admin) and written to `/d
 - `deploy.sh` installs a XAR into a running eXist-db via its REST interface (PUT the XAR to `/db/system/deploy`, then a REST query that undeploys/removes every installed version of the package and calls `repo:install-and-deploy-from-db`). Credentials come from `EXIST_USER`/`EXIST_PASSWORD`
 - `.github/workflows/deploy.yml` builds the XAR and runs `deploy.sh` through an SSH tunnel: `dev` on manual dispatch, `staging` on push to `main` and on pre-release, `production` on release. per-server settings (`DEPLOY_KEY`, `EXIST_PASSWORD`, `DEPLOY_HOST`, `DEPLOY_KNOWN_HOSTS`) live in GitHub environments of the same names (see README). Each `DEPLOY_KEY` only allows the user `github` a tunnel to `localhost:8080`; it's generated with `deploy-key.sh` of dracor-org-deployment
 - `Dockerfile` is a multi-stage build: `build.sh` builds the XAR, then it's installed into an eXist-db image
+- `entrypoint.sh` adjusts eXist's config files with `adjust-conf-files.xsl` on every start. `EXIST_XQUERY_SUBMISSION` (default `authenticated`) and `EXIST_XUPDATE_SUBMISSION` (default `disabled`) set who may send XQuery/XUpdate to the REST interface. eXist 6.4.x refuses XQuery from `admin` with `authenticated` (it compares the user ID with `GUEST_GROUP_ID`, fixed in 7.0), so on first start the entrypoint creates the dba user `EXIST_DEPLOY_USER` (`EXIST_DEPLOY_PASSWORD`); the compose setups call it `deploy` and `deploy.sh` and the admin tests use it there
 - `compose.yml` — production-like orchestration (API + frontend + metrics + Fuseki)
 - `compose.t.yml` — overlay for CI test runs
 - `compose.dev.yml` — development overlay (builds locally; uses hardcoded dev secrets `qwerty`)

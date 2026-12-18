@@ -16,6 +16,9 @@ services:
       - GITHUB_WEBHOOK_SECRET=qwerty
       # set an empty password
       - EXIST_PASSWORD=
+      # dba user for deploy.sh, as eXist 6.4 refuses REST queries from admin
+      - EXIST_DEPLOY_USER=deploy
+      - EXIST_DEPLOY_PASSWORD=
     ports:
       - ${DRACOR_BIND_ADDR:-127.0.0.1}:8080:8080
     # volumes:

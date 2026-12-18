@@ -8,6 +8,9 @@ services:
       - METRICS_SERVER=http://metrics:8030/metrics
       - FUSEKI_SECRET=qwerty
       - EXIST_PASSWORD
+      # dba user for deploy.sh, as eXist 6.4 refuses REST queries from admin
+      - EXIST_DEPLOY_USER=deploy
+      - EXIST_DEPLOY_PASSWORD
     depends_on:
       - fuseki
       - metrics
