@@ -1,0 +1,46 @@
+# Static API mirror (experiment)
+#
+# Usage: docker compose -f compose.yml -f compose.static.yml up -d --build
+#
+# Runs the API built from this checkout, an nginx serving the static mirror
+# that modules/static.xqm writes to ./static-out, and a second frontend that
+# uses the mirror instead of the live API:
+#
+#   http://localhost:8087  frontend → eXist-db
+#   http://localhost:8089  frontend → static mirror
+#   http://localhost:8090  static mirror (nginx), API at /api/v1
+name: dracor-static
+services:
+  api:
+    image: dracor/api-static-dev
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      - DRACOR_API_BASE=http://localhost:8087/api/v1
+      - EXIST_PASSWORD=
+    ports:
+      - 127.0.0.1:8080:8080
+    volumes:
+      # target directory of the generator, must be writable for uid 1001
+      - ./static-out:/static-out
+  static:
+    image: nginx:1.29-alpine
+    volumes:
+      - ./static-out:/srv/dracor-static:ro
+      - ./static/nginx:/etc/nginx/conf.d:ro
+    ports:
+      - 127.0.0.1:8090:8080
+  frontend:
+    ports:
+      - 127.0.0.1:8087:8080
+  frontend-static:
+    image: dracor/frontend:3.0.0-rc.1
+    environment:
+      NGINX_RESOLVER: "127.0.0.11"
+      DRACOR_API_HOST: http://static:8080
+      DRACOR_API_PREFIX: /api/v1
+    ports:
+      - 127.0.0.1:8089:8080
+    depends_on:
+      - static
