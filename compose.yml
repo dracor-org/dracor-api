@@ -1,7 +1,7 @@
 name: dracor
 services:
   api:
-    image: dracor/api:1.5.0-rc.2
+    image: dracor/api:1.5.0
     environment:
       - DRACOR_API_BASE=http://localhost:8088/api/v1
       - FUSEKI_SERVER=http://fuseki:3030/dracor/
@@ -15,13 +15,13 @@ services:
       - fuseki
       - metrics
   fuseki:
-    image: dracor/fuseki:2.0.0-rc.1
+    image: dracor/fuseki:2.0.0
     environment:
       - ADMIN_PASSWORD=qwerty
   metrics:
     image: dracor/metrics:1.7.0
   frontend:
-    image: dracor/frontend:3.0.0-rc.1
+    image: dracor/frontend:3.0.0
     environment:
       NGINX_RESOLVER: "127.0.0.11"
       DRACOR_API_HOST: http://api:8080
