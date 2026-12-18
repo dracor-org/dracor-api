@@ -440,8 +440,20 @@ declare function dutil:get-corpus-scene-cite-structure(
 (:~
  : Return true when a citeStructure/@match XPath expression only uses
  : constructs from a narrow allow-list of pure, side-effect-free XPath.
- : Blocks doc(), util:*, xmldb:*, direct constructors, and other risky
- : constructs before the value is fed to `util:eval`.
+ :
+ : The expression is fed to `util:eval-inline`, which evaluates XQuery as the
+ : user running the request or job (admin in the sync jobs), so this must not
+ : be a blacklist. The expression is split into tokens of an allow-listed
+ : subset of XPath: string literals, numbers, names, `::`, `//`, `..`, `!=`
+ : and the characters `/ [ ] ( ) @ . , = | + - *`. Anything else rejects it,
+ : among others `#` (named function references), `$`, `{`, `}`, `;`, `?`,
+ : `!` and `<`/`>` (direct constructors, whose content isn't XPath). So does
+ : a `(` directly followed by a colon, even inside a string literal: it opens
+ : an XQuery comment, and a comment made of the tokens `(`, `::` and `)` could
+ : hide a quote that opens a string literal for this check only. A name
+ : followed by `(` must be one of the allowed functions or an operator
+ : keyword, so no other function can be called: the only other ways to call
+ : one need a function item, which none of the tokens can make.
  :)
 declare function dutil:is-safe-cite-match($xpath as xs:string) as xs:boolean {
   let $allowed-functions := (
@@ -465,26 +477,58 @@ declare function dutil:is-safe-cite-match($xpath as xs:string) as xs:boolean {
     "boolean",
     "number"
   )
+  (: keywords that can precede "(" without being a function call :)
+  let $operators := (
+    "and",
+    "or",
+    "eq",
+    "ne",
+    "lt",
+    "le",
+    "gt",
+    "ge",
+    "is",
+    "to",
+    "div",
+    "idiv",
+    "mod",
+    "union",
+    "intersect",
+    "except"
+  )
   (:
-   : strip string literals so their contents cannot be mistaken for
-   : function calls or reserved characters
+   : The alternatives are tried in this order at each position. Names are
+   : ASCII since \w would also match symbols like $, < and =.
    :)
-  let $stripped := replace(replace($xpath, "'[^']*'", "''"), '"[^"]*"', '""')
-  return if (matches($stripped, "[;{}`\\]")) then
-    false()
-  (:
-   : any prefixed function call is rejected (element steps like `tei:div`
-   : are never followed by "(", so this only matches actual calls)
-   :)
-  else if (matches($stripped, "[A-Za-z_][\w-]*:[A-Za-z_][\w-]*\s*\(")) then
-    false()
-  else
-    let $calls :=
-      for $m in
-        analyze-string($stripped, "([A-Za-z_][\w-]*)\s*\(")//*[local-name() =
-          "group"]
-      return $m/string()
-    return every $fn in $calls satisfies $fn = $allowed-functions
+  let $name := "[A-Za-z_][A-Za-z0-9_.\-]*"
+  let $token := string-join(
+    (
+      "'([^']|'')*'",
+      '"([^"]|"")*"',
+      "[0-9]+(\.[0-9]+)?",
+      "(\*|" || $name || ")(:(" || $name || "|\*))?",
+      "::",
+      "//",
+      "\.\.",
+      "!=",
+      "[/\[\]()@.,=|+*\-]",
+      "\s+"
+    ),
+    "|"
+  )
+  let $analysis := analyze-string($xpath, $token)
+  let $tokens := $analysis/fn:match/string()[normalize-space()]
+  return string-length($xpath) le 1000 and
+    not(contains($xpath, "(:")) and
+    not($analysis/fn:non-match) and
+    (
+      every
+        $i in
+        1 to count($tokens) - 1 satisfies
+        $tokens[$i + 1] ne "(" or
+          not(matches($tokens[$i], "^[A-Za-z_]")) or
+          $tokens[$i] = ($allowed-functions, $operators)
+    )
 };
 
 (:~
