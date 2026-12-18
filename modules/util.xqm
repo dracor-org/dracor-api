@@ -518,13 +518,16 @@ declare function dutil:is-safe-cite-match($xpath as xs:string) as xs:boolean {
   )
   let $analysis := analyze-string($xpath, $token)
   let $tokens := $analysis/fn:match/string()[normalize-space()]
-  return string-length($xpath) le 1000 and not(contains($xpath, "(:")) and
+  return string-length($xpath) le 1000 and
+    not(contains($xpath, "(:")) and
     not($analysis/fn:non-match) and
     (
-      every $i in 1 to count($tokens) - 1
-      satisfies $tokens[$i + 1] ne "(" or
-        not(matches($tokens[$i], "^[A-Za-z_]")) or
-        $tokens[$i] = ($allowed-functions, $operators)
+      every
+        $i in
+        1 to count($tokens) - 1 satisfies
+        $tokens[$i + 1] ne "(" or
+          not(matches($tokens[$i], "^[A-Za-z_]")) or
+          $tokens[$i] = ($allowed-functions, $operators)
     )
 };
 
