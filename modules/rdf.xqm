@@ -586,8 +586,10 @@ declare function drdf:fuseki-drop-corpus(
 (:~
  : List the plays that have a graph in Fuseki
  :
- : @return a map with corpus name and play name for each graph; empty if
- : Fuseki cannot be queried
+ : Raises drdf:query-failed if Fuseki cannot be queried, so that callers can
+ : tell a failed query from a Fuseki without any graphs.
+ :
+ : @return a map with corpus name and play name for each graph
  :)
 declare function drdf:fuseki-plays() as map(*)* {
   (: drdf:graph("", "") gives the prefix with a duplicate slash :)
@@ -607,16 +609,28 @@ declare function drdf:fuseki-plays() as map(*)* {
     <hc:header name="Accept" value="application/sparql-results+xml" />
   </hc:request>
   let $response := try { hc:send-request($request) } catch * {
-    util:log-system-out("Fuseki query failed: " || $err:description)
+    error(
+      xs:QName("drdf:query-failed"),
+      "Fuseki query failed: " || $err:description
+    )
   }
-  return if (string($response[1]/@status) = "200") then
-    for $graph in $response[2]//sparqlres:binding[@name = "g"]/sparqlres:uri
+  let $results := $response[2][. instance of node()]/sparqlres:sparql
+  return if (string($response[1]/@status) = "200" and $results) then
+    for $graph in $results//sparqlres:binding[@name = "g"]/sparqlres:uri
     let $segments := tokenize(substring-after($graph, $prefix), "/")
     where starts-with($graph, $prefix) and count($segments) = 2
     return map {"corpusname": $segments[1], "playname": $segments[2]}
-  else (
-    util:log-system-out("Fuseki query failed: " || $response[1]/@status)
-  )
+  (: e.g. a proxy's error page, which mustn't be taken for no graphs :)
+  else if (string($response[1]/@status) = "200") then
+    error(
+      xs:QName("drdf:query-failed"),
+      "Fuseki query didn't return SPARQL results"
+    )
+  else
+    error(
+      xs:QName("drdf:query-failed"),
+      "Fuseki query failed with status " || $response[1]/@status
+    )
 };
 
 declare %private function drdf:graph-store-url(
@@ -662,9 +676,25 @@ declare %private function drdf:fuseki-send(
     false()
   else if (string($response[1]/@status) = $ok) then
     true()
-  else (
-    util:log-system-out("response header from fuseki: " || $response[1]),
-    util:log-system-out("response body from fuseki: " || $response[2]),
-    false()
-  )
+  else
+    (: the start of a text or XML body, which may be a whole stack trace :)
+    let $body := $response[2][. instance of node() or . instance of xs:string]
+    let $message := normalize-space(string($body))
+    return (
+      util:log-system-out(
+        "Fuseki request " ||
+          upper-case($request/@method) ||
+          " " ||
+          $request/@href ||
+          " failed with status " ||
+          $response[1]/@status ||
+          (
+            if ($message) then
+              ": " || substring($message, 1, 300)
+            else
+              ""
+          )
+      ),
+      false()
+    )
 };
