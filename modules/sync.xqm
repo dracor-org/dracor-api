@@ -179,6 +179,9 @@ declare function sync:play(
  : individually, but graphs of its plays that don't exist are removed, e.g.
  : when the corpus has been deleted and created again before this sync ran.
  :
+ : Raises drdf:query-failed if Fuseki cannot be queried for these graphs, so
+ : that the job retries.
+ :
  : @param $corpusname
  : @return true() on success
  :)
@@ -240,7 +243,8 @@ declare function sync:pending() as xs:boolean {
 };
 
 (:~
- : Schedule sync for all plays whose derived data is not up to date, and for
+ : Schedule sync for all plays whose derived data is not up to date, for all
+ : plays that have no graph in Fuseki although they have been synced, and for
  : all plays that still have a graph in Fuseki although they don't exist
  :
  : This catches what the sync jobs have missed, e.g. because the database was
@@ -249,7 +253,10 @@ declare function sync:pending() as xs:boolean {
  : schedule jobs. Comparing the graphs in Fuseki with the plays in the database
  : also catches deleted plays (including TEI documents deleted without their
  : play collection, which the trigger ignores), since nothing is left of them
- : in the database.
+ : in the database, and synced plays whose graph has been lost, e.g. because
+ : Fuseki has been set up again with an empty store.
+ :
+ : If Fuseki cannot be queried, only the pending plays are scheduled.
  :
  : Plays without sync.xml whose RDF is newer than the TEI document and that
  : have a graph in Fuseki were synced before sync.xml was introduced. For these
@@ -260,12 +267,20 @@ declare function sync:pending() as xs:boolean {
  : deploy. Since scheduled jobs are lost when eXist-db is restarted, it should
  : also be run once after startup from the scheduler in conf.xml.
  :
- : @return map with the number of recorded plays, of scheduled plays and of
- : scheduled plays that only have a graph left
+ : @return map with the number of recorded plays, of scheduled plays, of
+ : scheduled plays whose graph is missing and of scheduled plays that only have
+ : a graph left
  :)
 declare function sync:reconcile() as map(*) {
   let $log := util:log-system-out("Sync: reconciling")
-  let $fuseki-plays := drdf:fuseki-plays()
+  (: empty if Fuseki cannot be queried, an array of the plays otherwise :)
+  let $queried := try {
+    array { drdf:fuseki-plays() }
+  } catch drdf:query-failed {
+    util:log-system-out("Sync: " || $err:description)
+  }
+  let $graphs-known := exists($queried)
+  let $fuseki-plays := $queried?*
   let $graphs := $fuseki-plays!(?corpusname || "/" || ?playname)
   let $results :=
     for $corpusname in xmldb:get-child-collections($config:corpora-root)
@@ -273,19 +288,26 @@ declare function sync:reconcile() as map(*) {
     for $playname in xmldb:get-child-collections($collection)
     let $paths := dutil:filepaths($corpusname, $playname)
     let $modified := sync:tei-modified($paths)
-    where sync:is-pending($paths, $modified)
-    return if (
-      not(doc-available($paths?files?sync)) and
-        doc-available($paths?files?metrics) and
-        doc-available($paths?files?rdf) and
-        xmldb:last-modified($paths?collections?play, "rdf.xml") >= $modified and
-        ($corpusname || "/" || $playname) = $graphs
-    ) then
-      let $recorded := sync:record($paths, $modified)
-      return "recorded"
-    else
+    let $has-graph := ($corpusname || "/" || $playname) = $graphs
+    return if (sync:is-pending($paths, $modified)) then
+      if (
+        not(doc-available($paths?files?sync)) and
+          doc-available($paths?files?metrics) and
+          doc-available($paths?files?rdf) and
+          xmldb:last-modified($paths?collections?play, "rdf.xml") >=
+            $modified and
+          $has-graph
+      ) then
+        let $recorded := sync:record($paths, $modified)
+        return "recorded"
+      else
+        let $scheduled := queue:sync-play($corpusname, $playname)
+        return "scheduled"
+    else if (exists($modified) and $graphs-known and not($has-graph)) then
       let $scheduled := queue:sync-play($corpusname, $playname)
-      return "scheduled"
+      return "missing"
+    else (
+    )
   let $orphans :=
     for $play in $fuseki-plays
     let $paths := dutil:filepaths($play?corpusname, $play?playname)
@@ -295,6 +317,7 @@ declare function sync:reconcile() as map(*) {
   let $result := map {
     "recorded": count($results[. = "recorded"]),
     "scheduled": count($results[. = "scheduled"]),
+    "missing": count($results[. = "missing"]),
     "graphs": count($orphans)
   }
   return (
@@ -303,6 +326,8 @@ declare function sync:reconcile() as map(*) {
         $result?recorded ||
         ", scheduled " ||
         $result?scheduled ||
+        ", scheduled for missing graphs " ||
+        $result?missing ||
         ", scheduled for left-over graphs " ||
         $result?graphs
     ),
