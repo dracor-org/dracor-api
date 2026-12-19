@@ -279,11 +279,12 @@ EXIST_USER=deploy EXIST_PASSWORD= ./deploy.sh dracor-v1-latest.xar
 ```
 
 For a remote server open an SSH tunnel to its eXist port first and pass the
-tunnel URL:
+tunnel URL. The DraCor servers refuse REST queries from `admin`, so use their
+dba user `deploy`:
 
 ```sh
 ssh -N -L 8888:localhost:8080 user@dev.dracor.org &
-EXIST_PASSWORD=secret ./deploy.sh dracor-v1-latest.xar http://localhost:8888/exist
+EXIST_USER=deploy EXIST_PASSWORD=secret ./deploy.sh dracor-v1-latest.xar http://localhost:8888/exist
 ```
 
 The [Deploy](.github/workflows/deploy.yml) GitHub workflow does the same for the
@@ -306,8 +307,8 @@ of the same name:
 | Name                 | Type     | Description                                          |
 | -------------------- | -------- | ---------------------------------------------------- |
 | `DEPLOY_KEY`         | secret   | SSH key of the user `github` on the server           |
-| `EXIST_PASSWORD`     | secret   | eXist DB password                                    |
-| `EXIST_USER`         | secret   | eXist DB user (optional, default `admin`)            |
+| `EXIST_USER`         | secret   | eXist DB user: the dba user `deploy`                 |
+| `EXIST_PASSWORD`     | secret   | password of `EXIST_USER`                             |
 | `DEPLOY_HOST`        | variable | server host name, e.g. `dev.dracor.org`              |
 | `DEPLOY_KNOWN_HOSTS` | variable | the server's SSH host key(s) in `known_hosts` format |
 | `EXIST_PORT`         | variable | eXist port on the server (default `8080`)            |
@@ -315,13 +316,11 @@ of the same name:
 Each environment has its own `DEPLOY_KEY`, which the server only accepts for a
 tunnel to `localhost:8080`. It is generated with `deploy-key.sh` of
 [dracor-org-deployment](https://github.com/dracor-org/dracor-org-deployment),
-which also sets `DEPLOY_KNOWN_HOSTS`. The other values can be set in the
-repository settings under _Environments_ or with the GitHub CLI, e.g.:
-
-```sh
-gh secret set EXIST_PASSWORD --env staging
-gh variable set DEPLOY_HOST --env staging --body staging.dracor.org
-```
+which also sets `DEPLOY_HOST`, `DEPLOY_KNOWN_HOSTS`, `EXIST_USER` and
+`EXIST_PASSWORD`; `deploy-key.sh --secrets-only` updates only the last two,
+e.g. after a password change. `EXIST_USER` has to be the server's dba user
+`deploy`: the servers refuse REST queries from `admin` (eXist 6.4 with XQuery
+submission restricted to authenticated users).
 
 `staging` and `production` only deploy `main` and release tags, which only org
 owners can push or tag without a review.

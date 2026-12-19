@@ -9,8 +9,10 @@
 # <exist-url> defaults to http://localhost:8080/exist. For a remote server open
 # an SSH tunnel to its eXist port first. The credentials are taken from the
 # EXIST_USER (default: admin) and EXIST_PASSWORD environment variables. The
-# dracor/api image refuses REST queries from admin, so use its deploy user
-# there (EXIST_DEPLOY_USER, "deploy" in the compose setups).
+# DraCor servers and the dracor/api image refuse REST queries from admin (eXist
+# 6.4 with XQuery submission restricted to authenticated users), so use their
+# dba user deploy: on the servers it's set up by dracor-org-deployment, in the
+# image it's EXIST_DEPLOY_USER ("deploy" in the compose setups).
 #
 # An installed dracor-api package is removed before installing the new one, so
 # the same or an older version can be installed as well. There is no rollback:

@@ -8,10 +8,12 @@ name: Deploy
 #   pre-release is published
 # - production: when a release is published
 #
-# Each target is a GitHub environment providing the secrets DEPLOY_KEY and
-# EXIST_PASSWORD and the variables DEPLOY_HOST and DEPLOY_KNOWN_HOSTS (and
-# optionally EXIST_PORT). The server only accepts DEPLOY_KEY of the user github
-# for the tunnel to localhost:8080 (see deploy-key.sh in dracor-org-deployment).
+# Each target is a GitHub environment providing the secrets DEPLOY_KEY,
+# EXIST_USER and EXIST_PASSWORD and the variables DEPLOY_HOST and
+# DEPLOY_KNOWN_HOSTS (and optionally EXIST_PORT), all set by deploy-key.sh in
+# dracor-org-deployment. The server only accepts DEPLOY_KEY of the user github
+# for the tunnel to localhost:8080. EXIST_USER is the server's dba user deploy:
+# the servers refuse REST queries from admin (see deploy.sh).
 
 on:
   push:
