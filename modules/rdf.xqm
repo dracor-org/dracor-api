@@ -614,11 +614,18 @@ declare function drdf:fuseki-plays() as map(*)* {
       "Fuseki query failed: " || $err:description
     )
   }
-  return if (string($response[1]/@status) = "200") then
-    for $graph in $response[2]//sparqlres:binding[@name = "g"]/sparqlres:uri
+  let $results := $response[2][. instance of node()]/sparqlres:sparql
+  return if (string($response[1]/@status) = "200" and $results) then
+    for $graph in $results//sparqlres:binding[@name = "g"]/sparqlres:uri
     let $segments := tokenize(substring-after($graph, $prefix), "/")
     where starts-with($graph, $prefix) and count($segments) = 2
     return map {"corpusname": $segments[1], "playname": $segments[2]}
+  (: e.g. a proxy's error page, which mustn't be taken for no graphs :)
+  else if (string($response[1]/@status) = "200") then
+    error(
+      xs:QName("drdf:query-failed"),
+      "Fuseki query didn't return SPARQL results"
+    )
   else
     error(
       xs:QName("drdf:query-failed"),
@@ -669,16 +676,25 @@ declare %private function drdf:fuseki-send(
     false()
   else if (string($response[1]/@status) = $ok) then
     true()
-  else (
-    util:log-system-out(
-      "Fuseki request " ||
-        upper-case($request/@method) ||
-        " " ||
-        $request/@href ||
-        " failed with status " ||
-        $response[1]/@status ||
-        string-join($response[2]!(": " || normalize-space(.)))
-    ),
-    false()
-  )
+  else
+    (: the start of a text or XML body, which may be a whole stack trace :)
+    let $body := $response[2][. instance of node() or . instance of xs:string]
+    let $message := normalize-space(string($body))
+    return (
+      util:log-system-out(
+        "Fuseki request " ||
+          upper-case($request/@method) ||
+          " " ||
+          $request/@href ||
+          " failed with status " ||
+          $response[1]/@status ||
+          (
+            if ($message) then
+              ": " || substring($message, 1, 300)
+            else
+              ""
+          )
+      ),
+      false()
+    )
 };

@@ -102,7 +102,7 @@ Async jobs scheduled via eXist's job scheduler:
 - `process-webhook-delivery.xq` — processes queued GitHub webhook deliveries
 - `sitelinks.xq` — syncs Wikidata sitelinks
 - `sync-play.xq` / `sync-corpus.xq` — update the derived data of a play, or drop a removed corpus from Fuseki
-- `reconcile.xq` — schedules sync for all plays whose derived data is out of date, for synced plays whose Fuseki graph is missing (e.g. after Fuseki was set up again with an empty store) and for left-over Fuseki graphs of plays that no longer exist (scheduled by `post-install.xq` to run a minute after each deploy; since scheduled jobs are lost when eXist-db restarts, it should also run once after startup from `conf.xml`)
+- `reconcile.xq` — schedules sync for all plays whose derived data is out of date and for left-over Fuseki graphs of plays that no longer exist, and restores missing Fuseki graphs of synced plays (e.g. after Fuseki was set up again with an empty store) from the stored `rdf.xml` (scheduled by `post-install.xq` to run a minute after each deploy; since scheduled jobs are lost when eXist-db restarts, it should also run once after startup from `conf.xml`)
 
 ### Derived Data Sync
 
