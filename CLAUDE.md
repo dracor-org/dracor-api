@@ -43,6 +43,7 @@ curl -X POST -u admin: http://localhost:8088/api/v1/corpora/test
 ./test/schemathesis.sh   # OpenAPI schema-based API tests (requires running stack)
 ./test/dts-validator.sh  # DTS validator + DTS 1.0 contract tests in test/dts (requires running stack)
 ./test/admin.sh          # Admin endpoint tests in test/admin, create/delete throwaway corpora (requires running stack)
+./test/oaipmh.sh [API_BASE]   # OAI-PMH smoke tests, read-only, also against staging/production (requires a loaded corpus)
 ./test/webhook.sh        # Test GitHub webhook integration
 uv run test/citation.py  # Validate .zenodo.json, check that it agrees with CITATION.cff (title, license, keywords, authors)
 ```
