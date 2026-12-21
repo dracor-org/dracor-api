@@ -14,6 +14,19 @@ OAI="$API_BASE/oai"
 failures=0
 tests=0
 
+# request QUERY [METHOD] [CURL_OPTION...]
+#   Sends QUERY as query string (GET) or form body (POST) to the endpoint.
+request() {
+  local query=$1 method=${2:-GET}
+  shift 2
+  if [ "$method" = POST ]; then
+    curl -s "$@" -X POST -H 'Content-Type: application/x-www-form-urlencoded' \
+      --data "$query" "$OAI"
+  else
+    curl -s "$@" "$OAI?$query"
+  fi
+}
+
 # check DESCRIPTION QUERY EXPECTED_XPATH [METHOD]
 #   QUERY is the query string (or form body for POST); the response must be
 #   well-formed and EXPECTED_XPATH must select something (evaluated with the
@@ -22,12 +35,7 @@ check() {
   local desc=$1 query=$2 expr=$3 method=${4:-GET}
   local body
   tests=$((tests + 1))
-  if [ "$method" = POST ]; then
-    body=$(curl -s -X POST -H 'Content-Type: application/x-www-form-urlencoded' \
-      --data "$query" "$OAI")
-  else
-    body=$(curl -s "$OAI?$query")
-  fi
+  body=$(request "$query" "$method")
   if ! echo "$body" | xmllint --noout - 2>/dev/null; then
     echo "FAIL $desc: response is not well-formed XML"
     failures=$((failures + 1))
@@ -45,6 +53,48 @@ check() {
   fi
 }
 
+# check_no_store DESCRIPTION [METHOD]
+#   The response to Identify must have a Cache-Control header with no-store.
+#   This is for caches outside the server; nginx ignores the header.
+check_no_store() {
+  local desc=$1 method=${2:-GET}
+  tests=$((tests + 1))
+  if request verb=Identify "$method" -o /dev/null -D - \
+    | grep -qi '^cache-control:.*no-store'; then
+    echo "ok   $desc"
+  else
+    echo "FAIL $desc: no Cache-Control: no-store header"
+    failures=$((failures + 1))
+  fi
+}
+
+# response_date
+#   Prints the responseDate of a GET Identify response.
+response_date() {
+  request verb=Identify GET \
+    | sed 's/ xmlns="http:\/\/www.openarchives.org\/OAI\/2.0\/"//' \
+    | xmllint --xpath 'string(/OAI-PMH/responseDate)' - 2>/dev/null
+}
+
+# check_fresh DESCRIPTION
+#   Two Identify requests a second apart must have different responseDates,
+#   i.e. neither came from a cache (such as the nginx proxy cache in front of
+#   the API on the servers).
+check_fresh() {
+  local desc=$1
+  local first second
+  tests=$((tests + 1))
+  first=$(response_date)
+  sleep 1
+  second=$(response_date)
+  if [ -n "$first" ] && [ "$first" != "$second" ]; then
+    echo "ok   $desc"
+  else
+    echo "FAIL $desc: responseDate '$first', then '$second'"
+    failures=$((failures + 1))
+  fi
+}
+
 identifier=$(curl -s "$OAI?verb=ListIdentifiers&metadataPrefix=oai_dc" \
   | sed 's/ xmlns="http:\/\/www.openarchives.org\/OAI\/2.0\/"//' \
   | xmllint --xpath 'string(//header[1]/identifier)' - 2>/dev/null)
@@ -58,6 +108,9 @@ echo "Using identifier $identifier"
 check "Identify" "verb=Identify" \
   "/OAI-PMH/Identify[protocolVersion='2.0' and deletedRecord and granularity='YYYY-MM-DDThh:mm:ssZ']"
 check "Identify (POST)" "verb=Identify" "/OAI-PMH/Identify" POST
+check_fresh "responseDate is current"
+check_no_store "not cacheable"
+check_no_store "not cacheable (POST)" POST
 check "ListMetadataFormats" "verb=ListMetadataFormats" \
   "/OAI-PMH/ListMetadataFormats[metadataFormat/metadataPrefix='oai_dc' and metadataFormat/metadataPrefix='cmdi']"
 check "ListMetadataFormats for identifier" \

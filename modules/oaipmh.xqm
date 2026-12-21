@@ -953,6 +953,23 @@ declare function dpmh:handle(
           dpmh:list($verb, $args)
 };
 
+(:~
+ : Response headers keeping caches from storing OAI-PMH responses
+ :
+ : The `responseDate` must be the time the response was generated, so no
+ : response may be served from a cache. nginx ignores `Cache-Control` from the
+ : API but doesn't cache responses with a zero X-Accel-Expires header (which it
+ : doesn't pass on to the client); `Cache-Control` covers other caches.
+ :)
+declare function dpmh:no-cache() as element() {
+  <rest:response>
+    <http:response>
+      <http:header name="Cache-Control" value="no-store" />
+      <http:header name="X-Accel-Expires" value="0" />
+    </http:response>
+  </rest:response>
+};
+
 (:
  : --------------------
  : Endpoints
@@ -983,6 +1000,7 @@ function dpmh:oai-get(
   $set as xs:string*,
   $resumption-token as xs:string*
 ) {
+  dpmh:no-cache(),
   dpmh:handle(
     $verb,
     $identifier,
@@ -1018,6 +1036,7 @@ function dpmh:oai-post(
   $set as xs:string*,
   $resumption-token as xs:string*
 ) {
+  dpmh:no-cache(),
   dpmh:handle(
     $verb,
     $identifier,
