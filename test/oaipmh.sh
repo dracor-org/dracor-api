@@ -45,6 +45,27 @@ check() {
   fi
 }
 
+# check_no_store DESCRIPTION [METHOD]
+#   The response to Identify must have a Cache-Control header with no-store.
+check_no_store() {
+  local desc=$1 method=${2:-GET}
+  local headers
+  tests=$((tests + 1))
+  if [ "$method" = POST ]; then
+    headers=$(curl -s -o /dev/null -D - -X POST \
+      -H 'Content-Type: application/x-www-form-urlencoded' \
+      --data verb=Identify "$OAI")
+  else
+    headers=$(curl -s -o /dev/null -D - "$OAI?verb=Identify")
+  fi
+  if echo "$headers" | grep -qi '^cache-control:.*no-store'; then
+    echo "ok   $desc"
+  else
+    echo "FAIL $desc: no Cache-Control: no-store header"
+    failures=$((failures + 1))
+  fi
+}
+
 identifier=$(curl -s "$OAI?verb=ListIdentifiers&metadataPrefix=oai_dc" \
   | sed 's/ xmlns="http:\/\/www.openarchives.org\/OAI\/2.0\/"//' \
   | xmllint --xpath 'string(//header[1]/identifier)' - 2>/dev/null)
@@ -58,6 +79,8 @@ echo "Using identifier $identifier"
 check "Identify" "verb=Identify" \
   "/OAI-PMH/Identify[protocolVersion='2.0' and deletedRecord and granularity='YYYY-MM-DDThh:mm:ssZ']"
 check "Identify (POST)" "verb=Identify" "/OAI-PMH/Identify" POST
+check_no_store "not cacheable"
+check_no_store "not cacheable (POST)" POST
 check "ListMetadataFormats" "verb=ListMetadataFormats" \
   "/OAI-PMH/ListMetadataFormats[metadataFormat/metadataPrefix='oai_dc' and metadataFormat/metadataPrefix='cmdi']"
 check "ListMetadataFormats for identifier" \
