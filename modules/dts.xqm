@@ -286,6 +286,28 @@ declare function local:cite-type($unit as element()) as xs:string {
 };
 
 (:~
+ : Return the CitableUnit containing a node: the node itself if it is citable,
+ : otherwise its nearest citable ancestor. Empty for nodes outside `tei:text`.
+ :)
+declare function ddts:citable-unit-of($node as node()) as element()? {
+  $node/ancestor-or-self::*[ancestor::tei:text][local:is-citable(.)][1]
+};
+
+(:~
+ : Return the identifier of a CitableUnit, e.g. `body/div[2]/sp[3]`.
+ :)
+declare function ddts:ref($unit as element()) as xs:string {
+  local:ref($unit)
+};
+
+(:~
+ : Return the citeType of a CitableUnit.
+ :)
+declare function ddts:cite-type($unit as element()) as xs:string {
+  local:cite-type($unit)
+};
+
+(:~
  : Find a CitableUnit by its identifier or by the @xml:id of a citable
  : element.
  :
